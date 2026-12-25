@@ -34,6 +34,11 @@ enum SidebarDestination: Hashable {
     }
 }
 
+/// Lets an icon cross back from a background task. Each one is made there and then only read.
+private struct LoadedIcon: @unchecked Sendable {
+    let image: NSImage
+}
+
 enum AppsFilter: String, CaseIterable, Identifiable {
     case all = "All Apps"
     case multiAccount = "Multi-Account"
@@ -282,7 +287,21 @@ final class TwinViewModel {
         }.value
         installedApps = scanned
         isScanningApps = false
+        loadAppIcons()
         await refreshFrequentApps()
+    }
+
+    /// Reads every icon in the background, so that scrolling the list never waits for the disk.
+    private func loadAppIcons() {
+        let paths = installedApps.map(\.appPath).filter { appIcons.object(forKey: $0 as NSString) == nil }
+        Task { [weak self] in
+            for path in paths {
+                let icon = await Task.detached(priority: .userInitiated) {
+                    LoadedIcon(image: IconRenderer.shared.thumbnail(forAppPath: path, pixels: 96))
+                }.value
+                self?.appIcons.setObject(icon.image, forKey: path as NSString)
+            }
+        }
     }
 
     /// Runs once a minute. Time away from the Mac is not counted.

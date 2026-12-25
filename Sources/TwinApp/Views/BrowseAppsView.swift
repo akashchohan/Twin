@@ -24,14 +24,15 @@ struct BrowseAppsView: View {
                     ContentUnavailableView.search(text: viewModel.searchText)
                         .padding(.top, 60)
                 } else {
-                    // One sheet of glass for the whole list: hundreds of separate ones would scroll badly.
+                    // No glass here: redrawing it behind a long list drops frames on every scroll.
                     LazyVGrid(columns: columns, spacing: 4) {
                         ForEach(viewModel.filteredApps) { app in
                             AppRow(viewModel: viewModel, app: app)
                         }
                     }
                     .padding(8)
-                    .glassSurface(radius: 22)
+                    .insetSurface(radius: 22)
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.primary.opacity(0.08)))
                 }
             }
             .padding(24)
