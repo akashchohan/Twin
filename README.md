@@ -52,10 +52,14 @@ Twin installs and opens by itself. Run the same line again to update. It asks fo
 ### Or use the DMG
 
 1. Download the DMG from the [latest release](https://github.com/akashchohan/Twin/releases/latest) and open it.
-2. Drag **Twin by Cauta** onto the Applications folder, then open it from there.
-3. macOS will say it could not check the app. Click **Done**, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You do this once.
+2. Drag **Twin by Cauta** onto **Applications**.
+3. Open Twin by Cauta from Applications. macOS shows a warning. Click **Done**, not Move to Trash.
+4. Open **System Settings**, go to **Privacy & Security**, and scroll to the bottom.
+5. Next to Twin by Cauta, click **Open Anyway** and confirm.
 
-The warning appears because Twin is not notarized by Apple, which requires a paid developer account.
+You do this only once. The warning appears because Twin is not notarized by Apple, which requires a paid developer account. If you don't see Open Anyway, do step 3 again first: the button appears only after macOS has shown the warning.
+
+<p align="center"><img src="docs/install.png" width="560" alt="The DMG window, with the steps to install and open Twin"></p>
 
 ### First run
 

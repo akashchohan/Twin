@@ -25,18 +25,15 @@ trap 'rm -rf "$STAGE"' EXIT
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 if [[ -z "$NOTARY_PROFILE" ]]; then
-cat > "$STAGE/How to open Twin.txt" <<TEXT
-1. Drag "Twin by Cauta" onto the Applications folder.
-2. Open it from Applications. macOS will say it could not check the app, because it is not notarized by Apple. Click Done.
-3. Open System Settings > Privacy & Security, scroll down, and click Open Anyway next to Twin by Cauta.
-
-You only do this once. The source code is at https://github.com/akashchohan/Twin
-TEXT
+  # The window picture explains Open Anyway, which a notarized build does not need.
+  mkdir "$STAGE/.background"
+  cp "$ROOT_DIR/Resources/dmg/background.tiff" "$STAGE/.background/"
+  cp "$ROOT_DIR/Resources/dmg/DS_Store" "$STAGE/.DS_Store"
 fi
 
 echo "==> Packing $(basename "$DMG")…"
 rm -f "$DMG"
-hdiutil create -quiet -volname "Twin by Cauta" -srcfolder "$STAGE" -fs HFS+ -format UDZO -imagekey zlib-level=9 "$DMG"
+hdiutil create -quiet -volname "Install Twin by Cauta" -srcfolder "$STAGE" -fs HFS+ -format UDZO -imagekey zlib-level=9 "$DMG"
 hdiutil verify -quiet "$DMG"
 
 if [[ -n "$NOTARY_PROFILE" ]]; then
