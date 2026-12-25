@@ -8,7 +8,7 @@ struct MenuBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Twin").font(.system(size: 13, weight: .bold))
+                Text("Twin by Cauta").font(.system(size: 13, weight: .bold))
                 Spacer()
                 if viewModel.totalMemoryBytes > 0 {
                     Text(TwinStore.formattedBytes(viewModel.totalMemoryBytes))

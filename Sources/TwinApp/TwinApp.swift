@@ -8,6 +8,8 @@ struct TwinApp: App {
     @State private var viewModel: TwinViewModel
 
     init() {
+        // Without this, closing the window and quitting makes the next launch open with no window at all.
+        UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true, "NSQuitAlwaysKeepsWindows": false])
         NSApplication.shared.setActivationPolicy(.regular)
         let model = TwinViewModel()
         _viewModel = State(initialValue: model)
@@ -22,6 +24,9 @@ struct TwinApp: App {
         .windowStyle(.automatic)
         .defaultSize(width: 1120, height: 740)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Twin by Cauta") { viewModel.isShowingAbout = true }
+            }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { viewModel.selection = .settings }
                     .keyboardShortcut(",", modifiers: .command)

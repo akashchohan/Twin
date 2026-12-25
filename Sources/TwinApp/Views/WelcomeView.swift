@@ -1,8 +1,8 @@
 import SwiftUI
 import TwinCore
 
-/// First-run setup. It checks what Twin can check, fixes what it can fix, and explains the one macOS
-/// permission it may need before that prompt appears.
+/// First-run setup. It checks what Twin needs and fixes what it can. Twin needs no macOS permission to
+/// make, open or delete twins, so it does not ask for one here.
 struct WelcomeView: View {
     let viewModel: TwinViewModel
     @State private var folderReady = false
@@ -12,7 +12,7 @@ struct WelcomeView: View {
         VStack(spacing: 24) {
             VStack(spacing: 12) {
                 TwinMark(size: 92)
-                Text("Welcome to Twin")
+                Text("Welcome to Twin by Cauta")
                     .font(.system(size: 26, weight: .bold))
                 Text("Use two accounts of the same app at the same time.")
                     .font(.system(size: 13.5))
@@ -29,12 +29,7 @@ struct WelcomeView: View {
                             .controlSize(.small)
                     }
                 }
-                row(2, ok: nil, title: "App Management",
-                    detail: "macOS may ask to let Twin manage apps when you make your first copy. Choose Allow. Twin only changes its own copies.") {
-                    Button("Open Settings") { viewModel.openAppManagementSettings() }
-                        .glassButton()
-                        .controlSize(.small)
-                }
+                row(2, ok: true, title: "Permissions", detail: "None needed. An app inside a twin may ask for its own, such as the microphone.") { EmptyView() }
             }
             .padding(8)
             .glassSurface(radius: 22)
@@ -70,11 +65,11 @@ struct WelcomeView: View {
         return "Your Mac still lists an old twin keychain, which can cause password prompts: \(stray)"
     }
 
-    private func row<Action: View>(_ index: Int, ok: Bool?, title: String, detail: String, @ViewBuilder action: () -> Action) -> some View {
+    private func row<Action: View>(_ index: Int, ok: Bool, title: String, detail: String, @ViewBuilder action: () -> Action) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: ok == nil ? "hand.raised.circle.fill" : (ok == true ? "checkmark.circle.fill" : "exclamationmark.circle.fill"))
+            Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                 .font(.system(size: 20))
-                .foregroundStyle(ok == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(ok == true ? Color.green : Color.orange))
+                .foregroundStyle(ok ? Color.green : Color.orange)
                 .contentTransition(.symbolEffect(.replace))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13, weight: .semibold))

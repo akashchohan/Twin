@@ -31,6 +31,8 @@ final class TwinViewModel {
 
     var twins: [TwinRecord] = []
     var installedApps: [InstalledAppInfo] = []
+    /// The apps used most in the last 30 days, best first.
+    var frequentApps: [InstalledAppInfo] = []
     var runningTwinIDs: Set<UUID> = []
     /// Live memory per running twin, helper processes included.
     var memoryByTwin: [UUID: Int64] = [:]
@@ -53,6 +55,7 @@ final class TwinViewModel {
     var resettingTwin: TwinRecord?
     var orphanItems: [CleanupItem] = []
     var isShowingWelcome: Bool = false
+    var isShowingAbout: Bool = false
 
     // Feedback
     var statusToast: String?
@@ -112,12 +115,14 @@ final class TwinViewModel {
         case "web": openCreateCustomWebTwin()
         case "edit": editingTwin = twins.first
         case "details": inspectingTwin = twins.first
+        case "about": isShowingAbout = true
+        case "welcome": isShowingWelcome = true
         case "delete": if let twin = twins.first { requestUninstall(twin) }
         default: break
         }
     }
 
-    var theme: TwinTheme { TwinTheme.named(settings.themeID) }
+    var theme: TwinTheme { TwinTheme.named(settings.theme) }
 
     var totalMemoryBytes: Int64 { memoryByTwin.values.reduce(0, +) }
 
@@ -178,7 +183,7 @@ final class TwinViewModel {
         }
     }
 
-    var popularApps: [InstalledAppInfo] {
+    private var popularApps: [InstalledAppInfo] {
         let priority = ["Claude", "WhatsApp", "ChatGPT", "Telegram", "Discord", "Slack", "Google Chrome", "Spotify", "Notion", "Microsoft Teams"]
         var found: [InstalledAppInfo] = []
         for target in priority {
@@ -229,6 +234,23 @@ final class TwinViewModel {
         }.value
         installedApps = scanned
         isScanningApps = false
+        await refreshFrequentApps()
+    }
+
+    func refreshFrequentApps() async {
+        // TWIN_DEV_APPS lists app names to show instead, so screenshots do not reveal what is really used.
+        if let names = ProcessInfo.processInfo.environment["TWIN_DEV_APPS"] {
+            frequentApps = names.split(separator: ",").compactMap { name in installedApps.first { $0.name == name } }
+            return
+        }
+        let apps = installedApps
+        let paths = await Task.detached(priority: .utility) {
+            let usage = apps.reduce(into: [String: AppUsage]()) { $0[$1.appPath] = AppUsage.read(at: $1.appURL) }
+            return AppUsage.mostUsed(usage, limit: 6)
+        }.value
+        let found = paths.compactMap { path in apps.first { $0.appPath == path } }
+        // A new Mac, or one with Spotlight off, has no history: suggest well-known apps instead.
+        frequentApps = found.isEmpty ? popularApps : found
     }
 
     func reloadTwins() {

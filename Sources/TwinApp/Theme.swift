@@ -28,10 +28,11 @@ struct TwinTheme: Identifiable, Equatable {
     let glowB: Color
 
     static let all: [TwinTheme] = [
+        // The colors of Cauta's ring.
+        TwinTheme(id: "cauta", name: "Cauta", accent: hex("0B8F68"), glowA: hex("26E59A"), glowB: hex("08A899")),
         TwinTheme(id: "aurora", name: "Aurora", accent: hex("5B5BF0"), glowA: hex("6C63FF"), glowB: hex("19B8C4")),
         TwinTheme(id: "ocean", name: "Ocean", accent: hex("0A7AE0"), glowA: hex("1C8DF2"), glowB: hex("2FD0B5")),
         TwinTheme(id: "sunset", name: "Sunset", accent: hex("E0533D"), glowA: hex("FF7A59"), glowB: hex("C13C9A")),
-        TwinTheme(id: "forest", name: "Forest", accent: hex("12875A"), glowA: hex("2FB67C"), glowB: hex("B7C93B")),
         TwinTheme(id: "graphite", name: "Graphite", accent: hex("5F6673"), glowA: hex("8A93A3"), glowB: hex("5C6470"))
     ]
 

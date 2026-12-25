@@ -564,7 +564,7 @@ public struct TwinSettings: Codable, Equatable, Sendable {
     public var defaultBadgeText: String
     public var showMenuBarExtra: Bool
     public var customTwinsDirectory: String?
-    public var themeID: String
+    public var theme: String
     public var appearance: AppearancePreference
     /// Quit twins left in the background for this many minutes. Zero turns it off.
     public var sleepAfterMinutes: Int
@@ -575,7 +575,7 @@ public struct TwinSettings: Codable, Equatable, Sendable {
         defaultBadgeText: String = "TWIN",
         showMenuBarExtra: Bool = true,
         customTwinsDirectory: String? = nil,
-        themeID: String = "aurora",
+        theme: String = "cauta",
         appearance: AppearancePreference = .system,
         sleepAfterMinutes: Int = 0,
         hasFinishedWelcome: Bool = false
@@ -584,7 +584,7 @@ public struct TwinSettings: Codable, Equatable, Sendable {
         self.defaultBadgeText = defaultBadgeText
         self.showMenuBarExtra = showMenuBarExtra
         self.customTwinsDirectory = customTwinsDirectory
-        self.themeID = themeID
+        self.theme = theme
         self.appearance = appearance
         self.sleepAfterMinutes = sleepAfterMinutes
         self.hasFinishedWelcome = hasFinishedWelcome
@@ -598,7 +598,7 @@ public struct TwinSettings: Codable, Equatable, Sendable {
         defaultBadgeText = try values.decodeIfPresent(String.self, forKey: .defaultBadgeText) ?? fallback.defaultBadgeText
         showMenuBarExtra = try values.decodeIfPresent(Bool.self, forKey: .showMenuBarExtra) ?? fallback.showMenuBarExtra
         customTwinsDirectory = try values.decodeIfPresent(String.self, forKey: .customTwinsDirectory)
-        themeID = try values.decodeIfPresent(String.self, forKey: .themeID) ?? fallback.themeID
+        theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? fallback.theme
         appearance = try values.decodeIfPresent(AppearancePreference.self, forKey: .appearance) ?? fallback.appearance
         sleepAfterMinutes = try values.decodeIfPresent(Int.self, forKey: .sleepAfterMinutes) ?? fallback.sleepAfterMinutes
         hasFinishedWelcome = try values.decodeIfPresent(Bool.self, forKey: .hasFinishedWelcome) ?? fallback.hasFinishedWelcome

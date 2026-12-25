@@ -72,6 +72,7 @@ struct TwinCardView: View {
         .padding(.top, 20)
         .padding(.bottom, 12)
         .glassSurface(radius: 24, tint: isRunning ? theme.accent.opacity(0.14) : nil)
+        .shadow(color: theme.glowA.opacity(isHovering ? 0.38 : (isRunning ? 0.22 : 0)), radius: 18)
         .animation(.spring(duration: 0.3, bounce: 0.3), value: isHovering)
         .onHover { isHovering = $0 }
         .contextMenu { menuItems }

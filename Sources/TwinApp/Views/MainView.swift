@@ -47,6 +47,9 @@ struct MainView: View {
         .sheet(isPresented: $viewModel.isShowingWelcome) {
             WelcomeView(viewModel: viewModel).themed(viewModel)
         }
+        .sheet(isPresented: $viewModel.isShowingAbout) {
+            AboutView().themed(viewModel)
+        }
         .confirmationDialog(
             "Erase everything in “\(viewModel.resettingTwin?.displayName ?? "")”?",
             isPresented: Binding(get: { viewModel.resettingTwin != nil }, set: { if !$0 { viewModel.resettingTwin = nil } }),
@@ -123,18 +126,34 @@ struct MainView: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom) {
-            if !viewModel.keychainHealth.isHealthy {
-                Button {
-                    viewModel.isShowingWelcome = true
-                } label: {
-                    Label("Keychain needs a fix", systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 10) {
+                if !viewModel.keychainHealth.isHealthy {
+                    Button {
+                        viewModel.isShowingWelcome = true
+                    } label: {
+                        Label("Keychain needs a fix", systemImage: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .glassButton()
+                    .tint(.orange)
                 }
-                .glassButton()
-                .tint(.orange)
-                .padding(12)
+                Button {
+                    viewModel.isShowingAbout = true
+                } label: {
+                    HStack(spacing: 7) {
+                        TwinMark(size: 20, separation: 1)
+                        Text("Twin by Cauta").font(.system(size: 11.5, weight: .medium))
+                    }
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
+                .help("About Twin")
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

@@ -28,6 +28,9 @@ struct TwinsDashboardView: View {
                         }
                         .animation(.spring(duration: 0.4, bounce: 0.25), value: viewModel.filteredTwins.map(\.id))
                     }
+                    if viewModel.selection == .allTwins && viewModel.searchText.isEmpty {
+                        frequentApps.padding(.top, 8)
+                    }
                 }
             }
             .padding(24)
@@ -89,32 +92,66 @@ struct TwinsDashboardView: View {
             }
             .controlSize(.large)
 
-            if !viewModel.popularApps.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(viewModel.popularApps) { app in
-                        Button {
-                            viewModel.openCreateTwin(for: app)
-                        } label: {
-                            VStack(spacing: 6) {
-                                AppIcon(image: viewModel.icon(for: app), size: 44)
-                                Text(app.name)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 84)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(LiftButtonStyle())
-                        .help("Make a twin of \(app.name)")
-                    }
+            frequentApps.frame(maxWidth: 620)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 40)
+    }
+
+    @ViewBuilder
+    private var frequentApps: some View {
+        if !viewModel.frequentApps.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Apps you use most")
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.leading, 4)
+                HStack(spacing: 4) {
+                    ForEach(viewModel.frequentApps) { FrequentAppButton(viewModel: viewModel, app: $0) }
                 }
                 .padding(8)
                 .glassSurface(radius: 24)
             }
+            .transition(.opacity)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 56)
+    }
+}
+
+/// One of the user's own apps. Clicking it starts a twin of it.
+private struct FrequentAppButton: View {
+    let viewModel: TwinViewModel
+    let app: InstalledAppInfo
+    @Environment(\.twinTheme) private var theme
+    @State private var isHovering = false
+
+    var body: some View {
+        let count = viewModel.twinCount(for: app)
+        Button {
+            viewModel.openCreateTwin(for: app)
+        } label: {
+            VStack(spacing: 6) {
+                AppIcon(image: viewModel.icon(for: app), size: 46)
+                    .shadow(color: theme.glowA.opacity(isHovering ? 0.7 : 0), radius: 14)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.white, theme.accent)
+                            .opacity(isHovering ? 1 : 0)
+                    }
+                Text(app.name)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .lineLimit(1)
+                Text(count > 0 ? "\(count) twin\(count == 1 ? "" : "s")" : "Make a twin")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(LiftButtonStyle())
+        .animation(.smooth(duration: 0.25), value: isHovering)
+        .onHover { isHovering = $0 }
+        .help("Make a twin of \(app.name)")
     }
 }
 

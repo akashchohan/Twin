@@ -56,8 +56,11 @@ struct SettingsView: View {
                         }
                     }
                 Toggle("Show Twin in the menu bar", isOn: $viewModel.settings.showMenuBarExtra)
-                LabeledContent("Permissions and keychain") {
+                LabeledContent("Folder and keychain") {
                     Button("Run Setup Check") { viewModel.isShowingWelcome = true }
+                }
+                LabeledContent("Twin by Cauta") {
+                    Button("About…") { viewModel.isShowingAbout = true }
                 }
             } header: {
                 Text("General")
@@ -77,9 +80,9 @@ struct SettingsView: View {
     }
 
     private func themeButton(_ theme: TwinTheme) -> some View {
-        let isSelected = viewModel.settings.themeID == theme.id
+        let isSelected = viewModel.theme.id == theme.id
         return Button {
-            withAnimation(.spring(duration: 0.35, bounce: 0.4)) { viewModel.settings.themeID = theme.id }
+            withAnimation(.spring(duration: 0.35, bounce: 0.4)) { viewModel.settings.theme = theme.id }
         } label: {
             VStack(spacing: 4) {
                 Circle()
