@@ -7,10 +7,18 @@
 <p align="center">Use two accounts of the same Mac app at the same time.</p>
 
 <p align="center">
-  <a href="https://github.com/akashchohan/Twin/releases/latest"><b>Download for Mac</b></a> ·
-  <a href="#install">Install</a> ·
+  <a href="https://github.com/akashchohan/Twin/releases/latest/download/Twin-by-Cauta.dmg"><img src="docs/download.svg" width="260" alt="Download Twin for Mac"></a>
+</p>
+
+<p align="center">
+  Free and open source. Mac only: Apple silicon (M1 or later), macOS 14 or later.<br>
+  <a href="#install">How to install</a> ·
+  <a href="https://github.com/akashchohan/Twin/releases/latest">What's new</a> ·
+  <a href="https://github.com/akashchohan/Twin/issues">Report a problem</a> ·
   <a href="#about">About</a>
 </p>
+
+**After the download:** drag Twin into Applications and open it. macOS shows a warning the first time. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. [All the steps, and a way without the warning](#install).
 
 Twin makes a second copy of an app, with its own sign-in, settings and icon. Your work account stays open in one and your personal account in the other, so you never have to switch. It works with websites too.
 
@@ -53,7 +61,7 @@ Twin installs and opens by itself. Run the same line again to update. It asks fo
 
 ### Or use the DMG
 
-1. Download the DMG from the [latest release](https://github.com/akashchohan/Twin/releases/latest) and open it.
+1. [Download the DMG](https://github.com/akashchohan/Twin/releases/latest/download/Twin-by-Cauta.dmg) and open it.
 2. Drag **Twin by Cauta** onto **Applications**.
 3. Open Twin by Cauta from Applications. macOS shows a warning. Click **Done**, not Move to Trash.
 4. Open **System Settings**, go to **Privacy & Security**, and scroll to the bottom.

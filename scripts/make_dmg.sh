@@ -43,5 +43,7 @@ if [[ -n "$NOTARY_PROFILE" ]]; then
   xcrun stapler staple "$DMG"
   spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 fi
+# The same file under a name without a version, for the download button in the README. Upload both to each release.
+cp -f "$DMG" "$ROOT_DIR/build/Twin-by-Cauta.dmg"
 echo "✅ $DMG"
 shasum -a 256 "$DMG"
