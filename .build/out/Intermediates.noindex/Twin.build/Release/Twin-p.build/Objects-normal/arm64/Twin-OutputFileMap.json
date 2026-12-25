@@ -1,0 +1,86 @@
+{
+  "" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Twin-primary.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Twin-primary.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Twin-primary.dia",
+    "emit-module-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Twin-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Twin-primary-emit-module.dia",
+    "pch" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Twin-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Twin-primary.swiftdeps"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Theme.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Theme.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Theme.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/Theme.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/TwinApp.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinApp.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinApp.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinApp.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/TwinViewModel.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinViewModel.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinViewModel.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinViewModel.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/BrowseAppsView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/BrowseAppsView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/BrowseAppsView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/BrowseAppsView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/CreateTwinSheet.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/EditAppearanceSheet.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/IconStudioView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/IconStudioView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/IconStudioView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/IconStudioView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/MainView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/MainView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/MainView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/MainView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/MenuBarView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/MenuBarView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/MenuBarView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/MenuBarView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/SettingsView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/SettingsView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/SettingsView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/SettingsView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/StorageView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/StorageView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/StorageView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/StorageView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/TwinCardView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinCardView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinCardView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinCardView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/TwinDetailSheet.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/TwinsDashboardView.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/UninstallSheet.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/Twin-p.build/Objects-normal/arm64/UninstallSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/UninstallSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/Twin-p.build/Objects-normal/arm64/UninstallSheet.o"
+  }
+}

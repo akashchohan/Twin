@@ -1,0 +1,51 @@
+{
+  "" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinCore-primary.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinCore-primary.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinCore-primary.dia",
+    "emit-module-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinCore-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinCore-primary-emit-module.dia",
+    "pch" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinCore-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinCore-primary.swiftdeps"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/AppScanner.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/AppScanner.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/AppScanner.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/AppScanner.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/CodeSigner.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/CodeSigner.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/CodeSigner.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/CodeSigner.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/IconRenderer.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/IconRenderer.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/IconRenderer.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/IconRenderer.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/Models.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/Models.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/Models.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/Models.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/Paths.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/Paths.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/Paths.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/Paths.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/ShellRunner.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/ShellRunner.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/ShellRunner.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/ShellRunner.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/TwinManager.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinManager.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinManager.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinManager.o"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinCore/TwinStore.swift" : {
+    "index-unit-output-path" : "/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinStore.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinStore.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Release/TwinCore-t.build/Objects-normal/arm64/TwinStore.o"
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "" : {
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Twin-primary.dia",
+    "emit-module-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Twin-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Twin-primary-emit-module.dia",
+    "pch" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Twin-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Twin-primary.swiftdeps"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Theme.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/Theme~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/TwinApp.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinApp~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/TwinViewModel.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinViewModel~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/BrowseAppsView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/BrowseAppsView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/CreateTwinSheet.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/CreateTwinSheet~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/EditAppearanceSheet.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/EditAppearanceSheet~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/IconStudioView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/IconStudioView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/MainView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MainView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/MenuBarView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/MenuBarView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/SettingsView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/SettingsView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/StorageView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/StorageView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/TwinCardView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinCardView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/TwinDetailSheet.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinDetailSheet~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/TwinsDashboardView.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/TwinsDashboardView~partial.swiftmodule"
+  },
+  "/Users/akashchohan/Twin/Sources/TwinApp/Views/UninstallSheet.swift" : {
+    "const-values" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet.swiftconstvalues",
+    "dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet.d",
+    "diagnostics" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet.dia",
+    "index-unit-output-path" : "/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet.o",
+    "llvm-bc" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet.bc",
+    "object" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet.o",
+    "swift-dependencies" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet.swiftdeps",
+    "swiftmodule" : "/Users/akashchohan/Twin/.build/out/Intermediates.noindex/Twin.build/Debug/Twin-p.build/Objects-normal/arm64/UninstallSheet~partial.swiftmodule"
+  }
+}
