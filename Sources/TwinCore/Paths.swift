@@ -7,6 +7,8 @@ public struct TwinPaths: Sendable {
     public let instancesDirectory: URL
     public let registryFileURL: URL
     public let settingsFileURL: URL
+    public let frontTimeFileURL: URL
+    public let sessionFileURL: URL
     public let iconsCacheDirectory: URL
     public let hostLibraryDirectory: URL
 
@@ -28,6 +30,8 @@ public struct TwinPaths: Sendable {
         self.instancesDirectory = resolvedSupport.appendingPathComponent("Instances", isDirectory: true)
         self.registryFileURL = resolvedSupport.appendingPathComponent("twins.json")
         self.settingsFileURL = resolvedSupport.appendingPathComponent("settings.json")
+        self.frontTimeFileURL = resolvedSupport.appendingPathComponent("app-time.json")
+        self.sessionFileURL = resolvedSupport.appendingPathComponent("session.json")
         self.iconsCacheDirectory = resolvedSupport.appendingPathComponent("Icons", isDirectory: true)
         self.hostLibraryDirectory = userHomeURL.appendingPathComponent("Library", isDirectory: true)
     }

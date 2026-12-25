@@ -11,6 +11,9 @@ struct MainView: View {
         } detail: {
             detailContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !viewModel.twinsToReopen.isEmpty { reopenOffer }
+                }
                 .overlay(alignment: .bottom) { toast }
                 .animation(.spring(duration: 0.35, bounce: 0.2), value: viewModel.statusToast)
         }
@@ -92,6 +95,32 @@ struct MainView: View {
                 .padding(.bottom, 22)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    private var reopenOffer: some View {
+        let closed = viewModel.twinsToReopen
+        return HStack(spacing: 12) {
+            HStack(spacing: -10) {
+                ForEach(closed.prefix(4)) { AppIcon(image: viewModel.icon(for: $0), size: 34) }
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Pick up where you left off")
+                    .font(.system(size: 13, weight: .semibold))
+                Text(closed.count == 1 ? "\(closed[0].displayName) was open last time." : "\(closed.count) twins were open last time.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(closed.count == 1 ? "Reopen" : "Reopen All") { withAnimation { viewModel.reopenTwins() } }
+                .glassButton(prominent: true)
+            Button("Not Now") { withAnimation { viewModel.twinsToReopen = [] } }
+                .glassButton()
+        }
+        .padding(14)
+        .glassSurface(radius: 22)
+        .padding(.horizontal, 24)
+        .padding(.top, 16)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
 
     private var sidebar: some View {

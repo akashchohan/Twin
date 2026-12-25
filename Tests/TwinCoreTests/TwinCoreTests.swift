@@ -453,14 +453,50 @@ final class TwinCoreTests: XCTestCase {
 
     func testMostUsedAppsAreRankedByRecentUse() {
         let now = Date()
-        let usage = [
-            "/daily": AppUsage(recentDays: 25, totalUses: 40, lastUsed: now),
-            "/oldFavourite": AppUsage(recentDays: 0, totalUses: 900, lastUsed: now.addingTimeInterval(-90 * 86_400)),
-            "/weekly": AppUsage(recentDays: 4, totalUses: 300, lastUsed: now),
-            "/weeklyLess": AppUsage(recentDays: 4, totalUses: 20, lastUsed: now)
+        func daysAgo(_ days: Int) -> Date { now.addingTimeInterval(-Double(days) * 86_400) }
+        func usage(_ days: [Int], openSince: Int? = nil, uses: Int) -> AppUsage {
+            AppUsage(usedDates: days.map(daysAgo), openSince: openSince.map(daysAgo), totalUses: uses, now: now)
+        }
+        let apps = [
+            "/daily": usage(Array(0..<25) + [80], uses: 40),
+            "/reinstalledAndLeftOpen": usage([3], openSince: 3, uses: 3),
+            "/weekly": usage([1, 8, 15, 22, 60], uses: 300),
+            "/oldFavourite": usage([90, 91, 92], uses: 900)
         ]
-        XCTAssertEqual(AppUsage.mostUsed(usage, limit: 6), ["/daily", "/weekly", "/weeklyLess"])
-        XCTAssertEqual(AppUsage.mostUsed(usage, limit: 1), ["/daily"])
+        XCTAssertEqual(apps["/reinstalledAndLeftOpen"], AppUsage(recentDays: 4, recordedDays: 7, totalUses: 3))
+        XCTAssertEqual(AppUsage.mostUsed(apps, limit: 6), ["/daily", "/reinstalledAndLeftOpen", "/weekly"])
+        XCTAssertEqual(AppUsage.mostUsed(apps, limit: 1), ["/daily"])
         XCTAssertNil(AppUsage.read(at: URL(fileURLWithPath: "/nonexistent/Nothing.app")))
+    }
+
+    func testTimeInFrontDecidesMostUsedApps() throws {
+        let now = Date()
+        var log = FrontTimeLog()
+        for _ in 0..<9 { log.addMinute(for: "/old", at: now.addingTimeInterval(-40 * 86_400)) }
+        for _ in 0..<9 { log.addMinute(for: "/chat", at: now) }
+        XCTAssertEqual(log.shares(at: now), [:], "Too little time to judge, and the old day is gone")
+        log.addMinute(for: "/browser", at: now)
+        XCTAssertEqual(log.shares(at: now), ["/chat": 0.9, "/browser": 0.1])
+
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("twin-time-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        log.save(to: file)
+        XCTAssertEqual(FrontTimeLog.load(from: file), log)
+
+        var chat = AppUsage(recentDays: 1, recordedDays: 7, totalUses: 1)
+        chat.frontShare = 0.9
+        let leftOpen = AppUsage(recentDays: 30, recordedDays: 30, totalUses: 500)
+        XCTAssertEqual(AppUsage.mostUsed(["/leftOpen": leftOpen, "/chat": chat], limit: 2), ["/chat", "/leftOpen"])
+    }
+
+    func testSessionIsRememberedAndADamagedFileIsIgnored() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("twin-session-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        XCTAssertEqual(SessionState.load(from: file), SessionState())
+        let session = SessionState(screen: "tag:Work", openTwins: [UUID(), UUID()])
+        session.save(to: file)
+        XCTAssertEqual(SessionState.load(from: file), session)
+        try Data("{".utf8).write(to: file)
+        XCTAssertEqual(SessionState.load(from: file), SessionState())
     }
 }

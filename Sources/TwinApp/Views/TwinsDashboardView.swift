@@ -37,6 +37,12 @@ struct TwinsDashboardView: View {
         }
         .scrollContentBackground(.hidden)
         .navigationTitle(title)
+        .task {
+            while !Task.isCancelled {
+                await viewModel.refreshFrequentApps()
+                try? await Task.sleep(for: .seconds(10 * 60))
+            }
+        }
         .task { await viewModel.refreshDiskSizes() }
     }
 
@@ -92,7 +98,7 @@ struct TwinsDashboardView: View {
             }
             .controlSize(.large)
 
-            frequentApps.frame(maxWidth: 620)
+            frequentApps.frame(maxWidth: 760)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 40)

@@ -20,7 +20,8 @@ Twin makes a second copy of an app, with its own sign-in, settings and icon. You
 
 - **Separate sign-ins.** Each twin keeps its own data and its own keychain. The original app is never changed.
 - **Browser sign-ins come back to the right place.** If a twin signs you in through your browser, the result returns to that twin and not to the original.
-- **Your most-used apps, ready to copy.** The home screen lists the apps you open most. The list comes from macOS and never leaves your Mac.
+- **Your most-used apps, ready to copy.** The home screen lists the apps you open most. Twin works this out on your Mac and never sends it anywhere.
+- **Picks up where you left off.** Twin opens on the screen you last used and offers to reopen the twins that were open.
 - **Icons you can tell apart.** Tint, split, invert or badge the icon, or use your own picture.
 - **Memory and storage in view.** See what each twin uses, quit them all at once, or have Twin quit the ones you are not using.
 - **Clean delete.** One click shows what will be removed, then removes the twin, its data and its sign-ins.
@@ -111,7 +112,7 @@ swift test
 | `Sources/TwinCore` | Making, opening, updating and deleting twins |
 | `Sources/TwinLauncher` | Starts a copy with its own home folder and keychain |
 | `Sources/TwinWebHost` | The window used by web twins |
-| `Tests` | Tests for making, opening and deleting twins, keychains and links |
+| `Tests` | Tests for twins, keychains, links and the most-used list |
 
 ## About
 

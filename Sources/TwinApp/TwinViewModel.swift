@@ -10,6 +10,28 @@ enum SidebarDestination: Hashable {
     case tag(String)
     case storage
     case settings
+
+    /// The name this screen is remembered by between launches.
+    var savedName: String {
+        switch self {
+        case .allTwins: return "twins"
+        case .browseApps: return "apps"
+        case .storage: return "storage"
+        case .settings: return "settings"
+        case .tag(let tag): return "tag:" + tag
+        }
+    }
+
+    /// Falls back to the home screen for an unknown name or a tag that no twin has any more.
+    init(savedName: String, tags: [String]) {
+        switch savedName {
+        case "apps": self = .browseApps
+        case "storage": self = .storage
+        case "settings": self = .settings
+        case let name where name.hasPrefix("tag:") && tags.contains(String(name.dropFirst(4))): self = .tag(String(name.dropFirst(4)))
+        default: self = .allTwins
+        }
+    }
 }
 
 enum AppsFilter: String, CaseIterable, Identifiable {
@@ -31,7 +53,7 @@ final class TwinViewModel {
 
     var twins: [TwinRecord] = []
     var installedApps: [InstalledAppInfo] = []
-    /// The apps used most in the last 30 days, best first.
+    /// The eight apps used most in the last 30 days, best first.
     var frequentApps: [InstalledAppInfo] = []
     var runningTwinIDs: Set<UUID> = []
     /// Live memory per running twin, helper processes included.
@@ -40,7 +62,9 @@ final class TwinViewModel {
     var keychainHealth: KeychainHealth
     var settings: TwinSettings
 
-    var selection: SidebarDestination? = .allTwins
+    var selection: SidebarDestination? = .allTwins { didSet { saveSession() } }
+    /// Twins that were open last time and are closed now. Offered on the home screen until answered.
+    var twinsToReopen: [TwinRecord] = []
     var searchText: String = ""
     var appsFilter: AppsFilter = .all
     var isScanningApps: Bool = false
@@ -65,6 +89,9 @@ final class TwinViewModel {
     // filling the cache while a view draws would otherwise make every view draw again.
     @ObservationIgnored private let twinIcons = NSCache<NSUUID, NSImage>()
     @ObservationIgnored private let appIcons = NSCache<NSString, NSImage>()
+    @ObservationIgnored private var frontTime: FrontTimeLog
+    /// During a restart twins close before Twin does, so what was open is kept as it was when that began.
+    @ObservationIgnored private var keepSessionUntil = Date.distantPast
     @ObservationIgnored private var lastActive: [UUID: Date] = [:]
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
 
@@ -76,14 +103,14 @@ final class TwinViewModel {
         self.manager = mgr
         self.scanner = AppScanner()
         self.links = LinkRouter(paths: paths)
+        self.frontTime = FrontTimeLog.load(from: paths.frontTimeFileURL)
         let loaded = mgr.store.loadSettings()
         self.settings = loaded
         self.twins = mgr.store.loadTwins()
         self.keychainHealth = KeychainHealth.check(paths: paths)
         self.isShowingWelcome = !loaded.hasFinishedWelcome
         appIcons.countLimit = 300
-        if devHome != nil { openDevSection(ProcessInfo.processInfo.environment["TWIN_DEV_SECTION"] ?? "") }
-        refreshRunningState()
+        restoreSession()
         startWorkspaceMonitoring()
         Task {
             await links.releaseAll(twins: twins)
@@ -99,8 +126,28 @@ final class TwinViewModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 self?.quitIdleTwins()
+                self?.recordFrontApp()
             }
         }
+    }
+
+    private func restoreSession() {
+        let last = SessionState.load(from: manager.paths.sessionFileURL)
+        refreshRunningState()
+        twinsToReopen = twins.filter { last.openTwins.contains($0.id) && !runningTwinIDs.contains($0.id) }
+        selection = SidebarDestination(savedName: last.screen, tags: availableTags)
+        if let section = ProcessInfo.processInfo.environment["TWIN_DEV_SECTION"] { openDevSection(section) }
+    }
+
+    private func saveSession() {
+        guard Date() > keepSessionUntil else { return }
+        SessionState(screen: (selection ?? .allTwins).savedName, openTwins: runningTwinIDs).save(to: manager.paths.sessionFileURL)
+    }
+
+    func reopenTwins() {
+        let closed = twinsToReopen
+        twinsToReopen = []
+        closed.forEach(launch)
     }
 
     /// Opens a given screen at launch, so screenshots can be taken without clicking around.
@@ -116,6 +163,7 @@ final class TwinViewModel {
         case "edit": editingTwin = twins.first
         case "details": inspectingTwin = twins.first
         case "about": isShowingAbout = true
+        case "reopen": reopenTwins()
         case "welcome": isShowingWelcome = true
         case "delete": if let twin = twins.first { requestUninstall(twin) }
         default: break
@@ -237,6 +285,16 @@ final class TwinViewModel {
         await refreshFrequentApps()
     }
 
+    /// Runs once a minute. Time away from the Mac is not counted.
+    private func recordFrontApp() {
+        guard let anyInput = CGEventType(rawValue: ~0),
+              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) < 5 * 60,
+              let path = NSWorkspace.shared.frontmostApplication?.bundleURL?.path,
+              installedApps.contains(where: { $0.appPath == path }) else { return }
+        frontTime.addMinute(for: path)
+        frontTime.save(to: manager.paths.frontTimeFileURL)
+    }
+
     func refreshFrequentApps() async {
         // TWIN_DEV_APPS lists app names to show instead, so screenshots do not reveal what is really used.
         if let names = ProcessInfo.processInfo.environment["TWIN_DEV_APPS"] {
@@ -244,9 +302,18 @@ final class TwinViewModel {
             return
         }
         let apps = installedApps
+        guard !apps.isEmpty else { return }
+        let openSince = NSWorkspace.shared.runningApplications.reduce(into: [String: Date]()) { result, app in
+            if app.activationPolicy == .regular, let path = app.bundleURL?.path { result[path] = app.launchDate }
+        }
+        let shares = frontTime.shares()
         let paths = await Task.detached(priority: .utility) {
-            let usage = apps.reduce(into: [String: AppUsage]()) { $0[$1.appPath] = AppUsage.read(at: $1.appURL) }
-            return AppUsage.mostUsed(usage, limit: 6)
+            let usage = apps.reduce(into: [String: AppUsage]()) { result, app in
+                guard var entry = AppUsage.read(at: app.appURL, openSince: openSince[app.appPath]) else { return }
+                entry.frontShare = shares[app.appPath] ?? 0
+                result[app.appPath] = entry
+            }
+            return AppUsage.mostUsed(usage, limit: 8)
         }.value
         let found = paths.compactMap { path in apps.first { $0.appPath == path } }
         // A new Mac, or one with Spotlight off, has no history: suggest well-known apps instead.
@@ -286,6 +353,8 @@ final class TwinViewModel {
         guard ids != runningTwinIDs else { return }
         for id in ids.subtracting(runningTwinIDs) { lastActive[id] = Date() }
         runningTwinIDs = ids
+        twinsToReopen.removeAll { ids.contains($0.id) }
+        saveSession()
         memoryByTwin = memoryByTwin.filter { ids.contains($0.key) }
     }
 
@@ -486,6 +555,7 @@ final class TwinViewModel {
             await links.releaseAll(twins: twins)
             try await manager.uninstallTwin(plan.twin)
             twinIcons.removeObject(forKey: plan.twin.id as NSUUID)
+            twinsToReopen.removeAll { $0.id == plan.twin.id }
             if inspectingTwin?.id == plan.twin.id { inspectingTwin = nil }
             reloadTwins()
             uninstallPlan = nil
@@ -558,6 +628,12 @@ final class TwinViewModel {
                 await self.links.appActivated(bundleIdentifier: bundleIdentifier, twins: self.twins)
             }
         }
-        workspaceObservers = [launchObs, termObs, activeObs, linkObs]
+        let powerObs = center.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.saveSession()
+                self?.keepSessionUntil = Date().addingTimeInterval(2 * 60)
+            }
+        }
+        workspaceObservers = [launchObs, termObs, activeObs, linkObs, powerObs]
     }
 }
