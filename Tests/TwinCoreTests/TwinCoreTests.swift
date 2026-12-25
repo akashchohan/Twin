@@ -450,4 +450,17 @@ final class TwinCoreTests: XCTestCase {
         XCTAssertLessThanOrEqual(rep.pixelsWide, 96)
         XCTAssertGreaterThan(rep.pixelsWide, 0)
     }
+
+    func testMostUsedAppsAreRankedByRecentUse() {
+        let now = Date()
+        let usage = [
+            "/daily": AppUsage(recentDays: 25, totalUses: 40, lastUsed: now),
+            "/oldFavourite": AppUsage(recentDays: 0, totalUses: 900, lastUsed: now.addingTimeInterval(-90 * 86_400)),
+            "/weekly": AppUsage(recentDays: 4, totalUses: 300, lastUsed: now),
+            "/weeklyLess": AppUsage(recentDays: 4, totalUses: 20, lastUsed: now)
+        ]
+        XCTAssertEqual(AppUsage.mostUsed(usage, limit: 6), ["/daily", "/weekly", "/weeklyLess"])
+        XCTAssertEqual(AppUsage.mostUsed(usage, limit: 1), ["/daily"])
+        XCTAssertNil(AppUsage.read(at: URL(fileURLWithPath: "/nonexistent/Nothing.app")))
+    }
 }
