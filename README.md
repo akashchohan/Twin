@@ -104,7 +104,7 @@ It has been tested on macOS 27 with Claude, GitHub Desktop, Spotify, Visual Stud
 
 ## Is it better than the others?
 
-Other apps do this job too, such as [Parall](https://parall.app/), [MacDupl](https://macdupl.app/), [Mitosis](https://mitosis.theavni.studio/) and [Parallel Spaces](https://parallelspaces.app/). We make no claim until it is measured. The [benchmark](docs/BENCHMARK.md) says how they will be tested, and every result will be shown, also where Twin loses. Parallel Spaces is included only if a version can be tested.
+Other apps do this job too, such as [Parall](https://parall.app/), [MacDupl](https://macdupl.app/), [Mitosis](https://mitosis.theavni.studio/) and [Parallel Spaces](https://parallelspaces.app/). We make no claim until it is measured. The [benchmark](docs/BENCHMARK.md) says how they will be tested, and every result will be shown, also where Twin loses.
 
 ## How it was made
 
