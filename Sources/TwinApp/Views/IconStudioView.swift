@@ -3,33 +3,31 @@ import SwiftUI
 import TwinCore
 import UniformTypeIdentifiers
 
+/// Lets a rendered image cross back from a background task. Each one is created there and then only read.
+private struct RenderedImage: @unchecked Sendable {
+    let image: NSImage
+}
+
 struct IconStudioView: View {
     let baseIcon: NSImage
     @Binding var config: TwinIconConfig
     var originalLabel: String = "Original"
     var twinLabel: String = "Twin"
+    /// 0 to 1 while the twin is being created, nil otherwise.
+    var progress: Double?
 
+    @Environment(\.twinTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var styleThumbnails: [IconStyleKind: NSImage] = [:]
     @State private var renderedPreview: NSImage?
-
-    private let badgePresets = ["", "TWIN", "2", "WORK", "HOME", "PRO", "DEV"]
+    @State private var hasSplit = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            // Side-by-side macOS Dock Preview
-            dockComparisonBanner
+            pairPreview
 
-            // Style Picker Row
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Icon Style")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7), spacing: 8) {
-                    ForEach(IconStyleKind.allCases) { style in
-                        styleTile(style)
-                    }
-                }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
+                ForEach(IconStyleKind.allCases) { styleTile($0) }
             }
 
             // Custom Image Picker when Custom style selected
@@ -50,178 +48,65 @@ struct IconStudioView: View {
                 }
             }
 
-            // Tint Color & Contrast Controls
-            if config.style == .tinted || config.style == .blackAndWhite || config.style == .twinSplit {
-                HStack(spacing: 18) {
-                    if config.style == .tinted {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Tint Color")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            HStack(spacing: 6) {
-                                ForEach(CodableColor.presets, id: \.name) { preset in
-                                    colorDot(preset.color, selected: config.tintColor == preset.color) {
-                                        config.tintColor = preset.color
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Contrast")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(String(format: "%.0f%%", config.contrast * 100))
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(.tertiary)
-                        }
-                        Slider(value: $config.contrast, in: 0.85...1.6)
-                            .frame(maxWidth: 180)
+            if config.style == .tinted {
+                HStack(spacing: 4) {
+                    ForEach(CodableColor.presets, id: \.name) { preset in
+                        ColorDot(preset: preset, isSelected: config.tintColor == preset.color) { config.tintColor = preset.color }
                     }
                 }
-            }
-
-            Divider()
-
-            // Corner Badge Controls
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Corner Badge")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Toggle("Frame Ring", isOn: $config.showRing)
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                }
-
-                HStack(spacing: 6) {
-                    ForEach(badgePresets, id: \.self) { preset in
-                        let isSelected = config.badgeText.uppercased() == preset
-                        Button {
-                            config.badgeText = preset
-                        } label: {
-                            Text(preset.isEmpty ? "None" : preset)
-                                .font(.system(size: 11, weight: .semibold))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 7)
-                                        .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
-                                )
-                                .foregroundStyle(isSelected ? Color.white : Color.primary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    TextField("Custom", text: $config.badgeText)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 82)
-                        .onChange(of: config.badgeText) { _, newValue in
-                            if newValue.count > 6 {
-                                config.badgeText = String(newValue.prefix(6))
-                            }
-                        }
-                }
-
-                if !config.badgeText.trimmingCharacters(in: .whitespaces).isEmpty || config.showRing {
-                    HStack(spacing: 18) {
-                        HStack(spacing: 6) {
-                            Text("Color")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            ForEach(CodableColor.presets, id: \.name) { preset in
-                                colorDot(preset.color, selected: config.badgeColor == preset.color) {
-                                    config.badgeColor = preset.color
-                                    config.ringColor = preset.color
-                                }
-                            }
-                        }
-                        Spacer()
-                        Picker("Corner", selection: $config.badgePosition) {
-                            ForEach(BadgePosition.allCases) { pos in
-                                Text(pos.displayName).tag(pos)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .frame(width: 145)
-                        .controlSize(.small)
-                    }
-                }
+                .frame(maxWidth: .infinity)
             }
         }
-        .onAppear {
-            rebuildThumbnails()
-            rebuildPreview()
+        .task(id: PreviewKey(config: config, base: ObjectIdentifier(baseIcon))) {
+            // Dragging the contrast slider changes this many times a second; only draw when it settles.
+            try? await Task.sleep(for: .milliseconds(30))
+            guard !Task.isCancelled else { return }
+            await renderPreview()
         }
-        .onChange(of: config) { _, _ in
-            rebuildPreview()
+        .task(id: ObjectIdentifier(baseIcon)) { await renderThumbnails() }
+        .onChange(of: config.customImagePath) { Task { await renderThumbnails() } }
+    }
+
+    /// The original and its twin. They start stacked and slide apart, and the twin fills in as it is made.
+    private var pairPreview: some View {
+        let distance: CGFloat = hasSplit ? 66 : 0
+        return ZStack {
+            iconColumn(baseIcon, label: originalLabel, isTwin: false)
+                .offset(x: -distance)
+            iconColumn(renderedPreview ?? baseIcon, label: twinLabel.isEmpty ? "Twin" : twinLabel, isTwin: true)
+                .offset(x: distance)
         }
-        .onChange(of: baseIcon) { _, _ in
-            rebuildThumbnails()
-            rebuildPreview()
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+        .glassSurface(radius: 24)
+        .task {
+            try? await Task.sleep(for: .milliseconds(220))
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.35)) { hasSplit = true }
         }
     }
 
-    private var dockComparisonBanner: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 18)
-                .fill(TwinTheme.dockShelfGradient)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18)
-                        .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
-                )
-
-            HStack(spacing: 34) {
-                VStack(spacing: 7) {
-                    Image(nsImage: baseIcon)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: 78, height: 78)
-                        .shadow(color: .black.opacity(0.16), radius: 8, y: 4)
-                    Text(originalLabel)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .frame(maxWidth: 110)
-                }
-
-                VStack(spacing: 4) {
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                    Text("VS")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.tertiary)
-                }
-
-                VStack(spacing: 7) {
-                    if let preview = renderedPreview {
-                        Image(nsImage: preview)
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .frame(width: 86, height: 86)
-                            .shadow(color: .black.opacity(0.24), radius: 10, y: 5)
-                    } else {
-                        RoundedRectangle(cornerRadius: 18)
-                            .fill(Color.primary.opacity(0.08))
-                            .frame(width: 86, height: 86)
-                    }
-                    Text(twinLabel.isEmpty ? "Twin" : twinLabel)
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                        .frame(maxWidth: 140)
+    private func iconColumn(_ image: NSImage, label: String, isTwin: Bool) -> some View {
+        VStack(spacing: 8) {
+            ZStack {
+                AppIcon(image: image, size: 84)
+                    .opacity(isTwin && progress != nil ? 0.45 : 1)
+                    .shadow(color: .black.opacity(0.22), radius: 9, y: 5)
+                if isTwin, let progress {
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(theme.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 52, height: 52)
+                        .animation(.smooth(duration: 0.4), value: progress)
                 }
             }
-            .padding(.vertical, 18)
-            .padding(.horizontal, 24)
+            Text(label)
+                .font(.system(size: 12, weight: isTwin ? .semibold : .regular))
+                .foregroundStyle(isTwin ? .primary : .secondary)
+                .lineLimit(1)
+                .frame(maxWidth: 124)
+                .opacity(hasSplit ? 1 : 0)
         }
-        .frame(maxWidth: .infinity)
     }
 
     private func styleTile(_ style: IconStyleKind) -> some View {
@@ -235,52 +120,28 @@ struct IconStudioView: View {
             }
         } label: {
             VStack(spacing: 5) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 11)
-                        .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.05))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 11)
-                                .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: isSelected ? 2 : 1)
-                        )
-                        .frame(height: 56)
-
+                Group {
                     if let thumb = styleThumbnails[style] {
-                        Image(nsImage: thumb)
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .frame(width: 42, height: 42)
-                    } else if style == .customImage {
-                        Image(systemName: "photo.on.rectangle.angled")
+                        AppIcon(image: thumb, size: 42)
+                    } else {
+                        Image(systemName: style == .customImage ? "photo.badge.plus" : "app")
                             .font(.system(size: 20))
                             .foregroundStyle(.secondary)
                     }
                 }
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .insetSurface(radius: 14, tint: isSelected ? theme.accent : .primary, opacity: isSelected ? 0.20 : 0.05)
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.accent, lineWidth: isSelected ? 2 : 0))
                 Text(style.displayName)
                     .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
             }
+            .animation(.spring(duration: 0.25, bounce: 0.3), value: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiftButtonStyle())
         .help(style.subtitle)
-    }
-
-    private func colorDot(_ color: CodableColor, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Circle()
-                .fill(color.swiftUIColor)
-                .frame(width: 19, height: 19)
-                .overlay(
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.9), lineWidth: selected ? 2.5 : 0.75)
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(Color.accentColor, lineWidth: selected ? 1.5 : 0)
-                        .padding(-2)
-                )
-        }
-        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func pickCustomImage() {
@@ -293,25 +154,96 @@ struct IconStudioView: View {
         if panel.runModal() == .OK, let url = panel.url {
             config.customImagePath = url.path
             config.style = .customImage
-            rebuildThumbnails()
-            rebuildPreview()
         }
     }
 
-    private func rebuildPreview() {
-        renderedPreview = IconRenderer.shared.render(baseIcon: baseIcon, config: config, size: 256)
+    private struct PreviewKey: Equatable {
+        let config: TwinIconConfig
+        let base: ObjectIdentifier
     }
 
-    private func rebuildThumbnails() {
-        var thumbs: [IconStyleKind: NSImage] = [:]
-        for style in IconStyleKind.allCases {
-            if style == .customImage && config.customImagePath == nil { continue }
-            var sample = config
-            sample.style = style
-            sample.badgeText = ""
-            sample.showRing = false
-            thumbs[style] = IconRenderer.shared.render(baseIcon: baseIcon, config: sample, size: 128)
+    private func renderPreview() async {
+        let base = RenderedImage(image: baseIcon)
+        let current = config
+        renderedPreview = await Task.detached(priority: .userInitiated) {
+            RenderedImage(image: IconRenderer.shared.render(baseIcon: base.image, config: current, size: 256))
+        }.value.image
+    }
+
+    private func renderThumbnails() async {
+        let base = RenderedImage(image: baseIcon)
+        let current = config
+        let rendered = await Task.detached(priority: .userInitiated) {
+            var result: [IconStyleKind: RenderedImage] = [:]
+            for style in IconStyleKind.allCases {
+                if style == .customImage && current.customImagePath == nil { continue }
+                var sample = current
+                sample.style = style
+                sample.badgeText = ""
+                sample.showRing = false
+                result[style] = RenderedImage(image: IconRenderer.shared.render(baseIcon: base.image, config: sample, size: 96))
+            }
+            return result
+        }.value
+        styleThumbnails = rendered.mapValues(\.image)
+    }
+}
+
+struct ColorDot: View {
+    let preset: (name: String, color: CodableColor)
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(preset.color.swiftUIColor)
+                .frame(width: 18, height: 18)
+                .overlay(Circle().strokeBorder(.white.opacity(0.6)))
+                .padding(3)
+                .overlay(Circle().strokeBorder(preset.color.swiftUIColor, lineWidth: isSelected ? 2 : 0))
         }
-        styleThumbnails = thumbs
+        .buttonStyle(.plain)
+        .help(preset.name)
+        .accessibilityLabel(preset.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+struct BadgeEditor: View {
+    @Binding var config: TwinIconConfig
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                TextField("Badge", text: $config.badgeText, prompt: Text("None"))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 90)
+                    .onChange(of: config.badgeText) { _, value in
+                        if value.count > 6 { config.badgeText = String(value.prefix(6)) }
+                    }
+                Picker("Position", selection: $config.badgePosition) {
+                    ForEach(BadgePosition.allCases) { Text($0.displayName).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Spacer()
+                Toggle("Ring", isOn: $config.showRing)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+            HStack(spacing: 4) {
+                ForEach(CodableColor.presets, id: \.name) { preset in
+                    ColorDot(preset: preset, isSelected: config.badgeColor == preset.color) {
+                        config.badgeColor = preset.color
+                        config.ringColor = preset.color
+                    }
+                }
+            }
+            if [.tinted, .blackAndWhite, .twinSplit].contains(config.style) {
+                Slider(value: $config.contrast, in: 0.85...1.6) { Text("Contrast") }
+                    .frame(maxWidth: 260)
+            }
+        }
     }
 }

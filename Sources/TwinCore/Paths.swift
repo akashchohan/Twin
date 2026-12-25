@@ -47,6 +47,13 @@ public struct TwinPaths: Sendable {
         instancesDirectory.appendingPathComponent(id.uuidString, isDirectory: true)
     }
 
+    /// A short link to a twin's data folder. Apps create sockets inside their data and temporary folders,
+    /// and macOS rejects a socket path over 103 characters, which the full path exceeds on its own.
+    public func shortLink(for id: UUID) -> URL {
+        userHomeURL.appendingPathComponent(".twin", isDirectory: true)
+            .appendingPathComponent(String(id.uuidString.prefix(8)).lowercased())
+    }
+
     public func sanitizeFileName(_ raw: String) -> String {
         let disallowed = CharacterSet(charactersIn: "/:\\?*\"<>|")
         let stripped = raw

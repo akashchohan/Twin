@@ -198,6 +198,7 @@ public struct TwinIconConfig: Codable, Equatable, Sendable {
 public struct TwinIsolationOptions: Codable, Equatable, Sendable {
     public var isolateHomeDirectory: Bool
     public var symlinkUserFolders: Bool
+    /// Leaves links to the original for good. Browser sign-ins then cannot return to the twin.
     public var stripURLSchemes: Bool
     public var disableAutoUpdater: Bool
     public var useMockKeychain: Bool
@@ -206,7 +207,7 @@ public struct TwinIsolationOptions: Codable, Equatable, Sendable {
     public init(
         isolateHomeDirectory: Bool = true,
         symlinkUserFolders: Bool = true,
-        stripURLSchemes: Bool = true,
+        stripURLSchemes: Bool = false,
         disableAutoUpdater: Bool = true,
         useMockKeychain: Bool = true,
         customArguments: [String] = []
@@ -425,6 +426,8 @@ public struct TwinLauncherConfig: Codable, Sendable {
     public var cacheDir: String
     public var profileDir: String
     public var tmpDir: String
+    /// Missing in twins made before 1.1.
+    public var shortDir: String?
     public var webURL: String?
     public var isolateHome: Bool
     public var symlinkUserFolders: Bool
@@ -446,6 +449,7 @@ public struct TwinLauncherConfig: Codable, Sendable {
         cacheDir: String,
         profileDir: String,
         tmpDir: String,
+        shortDir: String?,
         webURL: String?,
         isolateHome: Bool,
         symlinkUserFolders: Bool,
@@ -466,6 +470,7 @@ public struct TwinLauncherConfig: Codable, Sendable {
         self.cacheDir = cacheDir
         self.profileDir = profileDir
         self.tmpDir = tmpDir
+        self.shortDir = shortDir
         self.webURL = webURL
         self.isolateHome = isolateHome
         self.symlinkUserFolders = symlinkUserFolders
@@ -547,21 +552,55 @@ public struct CreateTwinRequest: Sendable {
 
 // MARK: - Settings
 
+public enum AppearancePreference: String, Codable, CaseIterable, Identifiable, Sendable {
+    case system, light, dark
+
+    public var id: String { rawValue }
+    public var displayName: String { rawValue.capitalized }
+}
+
 public struct TwinSettings: Codable, Equatable, Sendable {
     public var defaultIconStyle: IconStyleKind
     public var defaultBadgeText: String
     public var showMenuBarExtra: Bool
     public var customTwinsDirectory: String?
+    public var theme: String
+    public var appearance: AppearancePreference
+    /// Quit twins left in the background for this many minutes. Zero turns it off.
+    public var sleepAfterMinutes: Int
+    public var hasFinishedWelcome: Bool
 
     public init(
         defaultIconStyle: IconStyleKind = .blackAndWhite,
         defaultBadgeText: String = "TWIN",
         showMenuBarExtra: Bool = true,
-        customTwinsDirectory: String? = nil
+        customTwinsDirectory: String? = nil,
+        theme: String = "cauta",
+        appearance: AppearancePreference = .system,
+        sleepAfterMinutes: Int = 0,
+        hasFinishedWelcome: Bool = false
     ) {
         self.defaultIconStyle = defaultIconStyle
         self.defaultBadgeText = defaultBadgeText
         self.showMenuBarExtra = showMenuBarExtra
         self.customTwinsDirectory = customTwinsDirectory
+        self.theme = theme
+        self.appearance = appearance
+        self.sleepAfterMinutes = sleepAfterMinutes
+        self.hasFinishedWelcome = hasFinishedWelcome
+    }
+
+    /// Settings saved by an older version lack the newer keys; fill those in instead of resetting everything.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let fallback = TwinSettings()
+        defaultIconStyle = try values.decodeIfPresent(IconStyleKind.self, forKey: .defaultIconStyle) ?? fallback.defaultIconStyle
+        defaultBadgeText = try values.decodeIfPresent(String.self, forKey: .defaultBadgeText) ?? fallback.defaultBadgeText
+        showMenuBarExtra = try values.decodeIfPresent(Bool.self, forKey: .showMenuBarExtra) ?? fallback.showMenuBarExtra
+        customTwinsDirectory = try values.decodeIfPresent(String.self, forKey: .customTwinsDirectory)
+        theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? fallback.theme
+        appearance = try values.decodeIfPresent(AppearancePreference.self, forKey: .appearance) ?? fallback.appearance
+        sleepAfterMinutes = try values.decodeIfPresent(Int.self, forKey: .sleepAfterMinutes) ?? fallback.sleepAfterMinutes
+        hasFinishedWelcome = try values.decodeIfPresent(Bool.self, forKey: .hasFinishedWelcome) ?? fallback.hasFinishedWelcome
     }
 }

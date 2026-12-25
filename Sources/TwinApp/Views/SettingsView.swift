@@ -1,88 +1,113 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import TwinCore
 
 struct SettingsView: View {
     @Bindable var viewModel: TwinViewModel
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
         Form {
-            Section("Default Twin Appearance") {
-                Picker("Default Icon Style", selection: $viewModel.settings.defaultIconStyle) {
-                    ForEach(IconStyleKind.allCases.filter { $0 != .customImage }) { style in
-                        Text("\(style.displayName) — \(style.subtitle)").tag(style)
-                    }
-                }
-                .onChange(of: viewModel.settings.defaultIconStyle) { _, _ in
-                    viewModel.saveSettings()
-                }
-
-                TextField("Default Corner Badge", text: $viewModel.settings.defaultBadgeText)
-                    .onChange(of: viewModel.settings.defaultBadgeText) { _, newValue in
-                        if newValue.count > 6 {
-                            viewModel.settings.defaultBadgeText = String(newValue.prefix(6))
+            Section("Look") {
+                LabeledContent("Theme") {
+                    HStack(spacing: 12) {
+                        ForEach(TwinTheme.all) { theme in
+                            themeButton(theme)
                         }
-                        viewModel.saveSettings()
                     }
-                Text("You can always customize the icon style, color, badge, and ring for each twin when creating or editing it.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                }
+                Picker("Appearance", selection: $viewModel.settings.appearance) {
+                    ForEach(AppearancePreference.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.segmented)
             }
 
-            Section("Menu Bar") {
-                Toggle("Show Twin quick switcher in menu bar", isOn: $viewModel.settings.showMenuBarExtra)
-                    .onChange(of: viewModel.settings.showMenuBarExtra) { _, _ in
-                        viewModel.saveSettings()
+            Section("New twins") {
+                Picker("Icon style", selection: $viewModel.settings.defaultIconStyle) {
+                    ForEach(IconStyleKind.allCases.filter { $0 != .customImage }) { Text($0.displayName).tag($0) }
+                }
+                TextField("Badge", text: $viewModel.settings.defaultBadgeText)
+                    .onChange(of: viewModel.settings.defaultBadgeText) { _, value in
+                        if value.count > 6 { viewModel.settings.defaultBadgeText = String(value.prefix(6)) }
                     }
-            }
-
-            Section("Storage Locations") {
-                LabeledContent("Twin Apps Folder") {
+                LabeledContent("Folder") {
                     HStack {
-                        Text(viewModel.customTwinAppsDirectory()?.path ?? viewModel.manager.paths.twinAppsDirectory.path)
-                            .font(.system(size: 11.5, design: .monospaced))
+                        Text((folder.path as NSString).abbreviatingWithTildeInPath)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Button("Choose…") {
-                            chooseTwinsDirectory()
-                        }
-                        Button("Open") {
-                            let target = viewModel.customTwinAppsDirectory() ?? viewModel.manager.paths.twinAppsDirectory
-                            try? FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-                            NSWorkspace.shared.open(target)
+                        Button("Change…") { chooseFolder() }
+                        Button("Show") {
+                            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                            NSWorkspace.shared.open(folder)
                         }
                     }
                 }
+            }
 
-                LabeledContent("Isolated Data Root") {
-                    HStack {
-                        Text(viewModel.manager.paths.instancesDirectory.path)
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Button("Open") {
-                            try? FileManager.default.createDirectory(at: viewModel.manager.paths.instancesDirectory, withIntermediateDirectories: true)
-                            NSWorkspace.shared.open(viewModel.manager.paths.instancesDirectory)
+            Section {
+                Toggle("Open Twin at login", isOn: $opensAtLogin)
+                    .onChange(of: opensAtLogin) { _, isOn in
+                        do {
+                            if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                        } catch {
+                            opensAtLogin = SMAppService.mainApp.status == .enabled
                         }
                     }
+                Toggle("Show Twin in the menu bar", isOn: $viewModel.settings.showMenuBarExtra)
+                LabeledContent("Folder and keychain") {
+                    Button("Run Setup Check") { viewModel.isShowingWelcome = true }
                 }
+                LabeledContent("Twin by Cauta") {
+                    Button("About…") { viewModel.isShowingAbout = true }
+                }
+            } header: {
+                Text("General")
+            } footer: {
+                Text("Keep Twin open while you sign in through a browser, so the sign-in returns to the right twin.")
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .frame(maxWidth: 680)
         .navigationTitle("Settings")
+        .onChange(of: viewModel.settings) { viewModel.saveSettings() }
     }
 
-    private func chooseTwinsDirectory() {
+    private var folder: URL {
+        viewModel.customTwinAppsDirectory() ?? viewModel.manager.paths.twinAppsDirectory
+    }
+
+    private func themeButton(_ theme: TwinTheme) -> some View {
+        let isSelected = viewModel.theme.id == theme.id
+        return Button {
+            withAnimation(.spring(duration: 0.35, bounce: 0.4)) { viewModel.settings.theme = theme.id }
+        } label: {
+            VStack(spacing: 4) {
+                Circle()
+                    .fill(LinearGradient(colors: [theme.glowA, theme.glowB], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 26, height: 26)
+                    .overlay(Circle().strokeBorder(.white.opacity(0.5)))
+                    .padding(3)
+                    .overlay(Circle().strokeBorder(theme.accent, lineWidth: isSelected ? 2 : 0))
+                Text(theme.name)
+                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+            }
+        }
+        .buttonStyle(LiftButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func chooseFolder() {
         let panel = NSOpenPanel()
-        panel.title = "Choose Folder for Twin Apps"
+        panel.title = "Choose a Folder for Twins"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
             viewModel.settings.customTwinsDirectory = url.path
-            viewModel.saveSettings()
         }
     }
 }

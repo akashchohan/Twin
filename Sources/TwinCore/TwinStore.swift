@@ -18,9 +18,12 @@ public final class TwinStore: @unchecked Sendable {
     }
 
     public func loadTwins() -> [TwinRecord] {
-        guard let data = try? Data(contentsOf: paths.registryFileURL),
-              let records = try? decoder.decode([TwinRecord].self, from: data)
-        else { return [] }
+        guard let data = try? Data(contentsOf: paths.registryFileURL) else { return [] }
+        guard let records = try? decoder.decode([TwinRecord].self, from: data) else {
+            // Keep an unreadable list: the next save would otherwise overwrite every twin's record.
+            try? data.write(to: unreadableRegistryURL, options: [.atomic])
+            return []
+        }
         return records.sorted { $0.createdAt > $1.createdAt }
     }
 
@@ -41,6 +44,10 @@ public final class TwinStore: @unchecked Sendable {
         try paths.ensureBaseDirectories()
         let data = try encoder.encode(settings)
         try data.write(to: paths.settingsFileURL, options: [.atomic])
+    }
+
+    private var unreadableRegistryURL: URL {
+        paths.registryFileURL.deletingPathExtension().appendingPathExtension("unreadable.json")
     }
 
     public func iconCacheURL(for id: UUID) -> URL {
@@ -92,6 +99,9 @@ public final class TwinStore: @unchecked Sendable {
     /// Scans twinAppsDirectory & instancesDirectory for orphaned items not present in twins.json.
     public func findOrphans(knownTwins: [TwinRecord]) -> [CleanupItem] {
         let fm = FileManager.default
+        // If the list could not be read, every twin would look like a leftover. Report none instead.
+        guard !fm.fileExists(atPath: unreadableRegistryURL.path) else { return [] }
+        let knownIDs = Set(knownTwins.map(\.id.uuidString))
         let knownAppPaths = Set(knownTwins.map { URL(fileURLWithPath: $0.twinAppPath).standardizedFileURL.path })
         let knownInstancePaths = Set(knownTwins.map { URL(fileURLWithPath: $0.dataDirectoryPath).standardizedFileURL.path })
         var orphans: [CleanupItem] = []
@@ -112,7 +122,7 @@ public final class TwinStore: @unchecked Sendable {
         if let instances = try? fm.contentsOfDirectory(at: paths.instancesDirectory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
             for inst in instances {
                 let std = inst.standardizedFileURL.path
-                if !knownInstancePaths.contains(std) {
+                if !knownInstancePaths.contains(std) && !knownIDs.contains(inst.lastPathComponent) {
                     orphans.append(CleanupItem(label: "Orphan Data Folder", path: std, sizeBytes: Self.allocatedSize(of: inst), exists: true, isSymlinkContainer: true))
                 }
             }

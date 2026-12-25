@@ -286,6 +286,21 @@ final class WebTwinAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDel
         }
     }
 
+    // MARK: - Web encryption key
+
+    /// WebKit encrypts keys that sites such as WhatsApp store with a master key, which it normally
+    /// keeps in the user's login keychain. That entry is tied to the app's signature, so renaming a
+    /// twin or changing its icon would bring up a keychain password prompt. Supplying a key from the
+    /// twin's own folder keeps web twins out of the login keychain altogether.
+    @objc(_webCryptoMasterKeyForWebView:)
+    func webCryptoMasterKey(for webView: WKWebView) -> Data? {
+        let url = URL(fileURLWithPath: config.dataDir, isDirectory: true).appendingPathComponent("webcrypto.key")
+        if let existing = try? Data(contentsOf: url), existing.count == 16 { return existing }
+        let key = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
+        guard FileManager.default.createFile(atPath: url.path, contents: key, attributes: [.posixPermissions: 0o600]) else { return nil }
+        return key
+    }
+
     // MARK: - WKNavigationDelegate
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

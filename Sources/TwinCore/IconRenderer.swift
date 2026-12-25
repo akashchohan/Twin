@@ -55,6 +55,41 @@ public final class IconRenderer: @unchecked Sendable {
         return icon
     }
 
+    /// A small icon for lists. Drawing full-size icons for every installed app costs hundreds of megabytes.
+    public func thumbnail(forAppPath appPath: String, pixels: Int = 128) -> NSImage {
+        let resources = URL(fileURLWithPath: appPath).appendingPathComponent("Contents/Resources", isDirectory: true)
+        let plistURL = URL(fileURLWithPath: appPath).appendingPathComponent("Contents/Info.plist")
+        if let data = try? Data(contentsOf: plistURL),
+           let plist = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any],
+           let name = plist["CFBundleIconFile"] as? String, !name.isEmpty {
+            let file = name.hasSuffix(".icns") ? name : "\(name).icns"
+            if let image = thumbnail(ofImageAt: resources.appendingPathComponent(file), pixels: pixels) { return image }
+        }
+        let icon = NSWorkspace.shared.icon(forFile: appPath)
+        guard let small = rasterize(image: icon, size: pixels) else { return icon }
+        return NSImage(cgImage: small, size: NSSize(width: pixels / 2, height: pixels / 2))
+    }
+
+    public func thumbnail(ofImageAt url: URL, pixels: Int = 128) -> NSImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        // Icon files hold several sizes; start from the smallest one that is big enough.
+        var best: (index: Int, width: Int)?
+        for index in 0..<CGImageSourceGetCount(source) {
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+            guard let width = properties?[kCGImagePropertyPixelWidth] as? Int else { continue }
+            guard let current = best else { best = (index, width); continue }
+            let isBetter = current.width < pixels ? width > current.width : (width >= pixels && width < current.width)
+            if isBetter { best = (index, width) }
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: pixels
+        ]
+        guard let best, let image = CGImageSourceCreateThumbnailAtIndex(source, best.index, options as CFDictionary) else { return nil }
+        return NSImage(cgImage: image, size: NSSize(width: pixels / 2, height: pixels / 2))
+    }
+
     private func loadHighestResIcon(from url: URL) -> NSImage? {
         guard FileManager.default.fileExists(atPath: url.path),
               let src = CGImageSourceCreateWithURL(url as CFURL, nil) else {
@@ -116,6 +151,13 @@ public final class IconRenderer: @unchecked Sendable {
             attrStr.draw(in: textRect)
             return true
         }
+    }
+
+    /// The default web icon as a bitmap. Its shadow draws a visible box when SwiftUI scales the live version.
+    public func webIcon(name: String, color: CodableColor, pixels: Int = 512) -> NSImage {
+        let icon = defaultWebAppIcon(name: name, color: color)
+        guard let bitmap = rasterize(image: icon, size: pixels) else { return icon }
+        return NSImage(cgImage: bitmap, size: NSSize(width: pixels / 2, height: pixels / 2))
     }
 
     public func render(baseIcon: NSImage, config: TwinIconConfig, size: CGFloat = 1024) -> NSImage {

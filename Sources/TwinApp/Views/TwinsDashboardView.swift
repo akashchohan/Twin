@@ -5,173 +5,165 @@ struct TwinsDashboardView: View {
     let viewModel: TwinViewModel
     let title: String
 
-    private let gridColumns = [
-        GridItem(.adaptive(minimum: 255, maximum: 330), spacing: 16)
-    ]
+    private let columns = [GridItem(.adaptive(minimum: 190, maximum: 250), spacing: 18)]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Summary Strip
-                if !viewModel.twins.isEmpty {
-                    HStack(spacing: 12) {
-                        statCard(label: "Twins", value: "\(viewModel.twins.count)", icon: "square.on.square", color: .indigo)
-                        statCard(label: "Running", value: "\(viewModel.runningTwinIDs.count)", icon: "bolt.circle.fill", color: .green)
-                        statCard(label: "Storage", value: TwinStore.formattedBytes(viewModel.totalDiskBytes), icon: "internaldrive", color: .secondary)
-                        statCard(label: "Originals Safe", value: "Isolated", icon: "checkmark.shield.fill", color: .teal)
-                    }
-                }
-
-                if viewModel.filteredTwins.isEmpty {
-                    emptyState
-                } else if viewModel.useGridView {
-                    LazyVGrid(columns: gridColumns, spacing: 16) {
-                        ForEach(viewModel.filteredTwins) { twin in
-                            TwinCardView(
-                                viewModel: viewModel,
-                                twin: twin,
-                                isRunning: viewModel.runningTwinIDs.contains(twin.id)
-                            )
-                        }
-                    }
+                if viewModel.twins.isEmpty {
+                    welcome
                 } else {
-                    LazyVStack(spacing: 10) {
-                        ForEach(viewModel.filteredTwins) { twin in
-                            TwinListRowView(
-                                viewModel: viewModel,
-                                twin: twin,
-                                isRunning: viewModel.runningTwinIDs.contains(twin.id)
-                            )
+                    summary
+                    if viewModel.filteredTwins.isEmpty {
+                        ContentUnavailableView("No twins here", systemImage: "square.on.square.dashed", description: Text("Try another search."))
+                            .padding(.top, 60)
+                    } else {
+                        GlassGroup(spacing: 18) {
+                            LazyVGrid(columns: columns, spacing: 18) {
+                                ForEach(viewModel.filteredTwins) { twin in
+                                    TwinCardView(viewModel: viewModel, twin: twin)
+                                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                                }
+                            }
                         }
+                        .animation(.spring(duration: 0.4, bounce: 0.25), value: viewModel.filteredTwins.map(\.id))
+                    }
+                    if viewModel.selection == .allTwins && viewModel.searchText.isEmpty {
+                        frequentApps.padding(.top, 8)
                     }
                 }
             }
             .padding(24)
         }
+        .scrollContentBackground(.hidden)
         .navigationTitle(title)
-        .task {
-            await viewModel.refreshDiskSizes()
-        }
+        .task { await viewModel.refreshDiskSizes() }
     }
 
-    private func statCard(label: String, value: String, icon: String, color: Color) -> some View {
-        HStack(spacing: 11) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9)
-                    .fill(color.opacity(0.14))
-                    .frame(width: 34, height: 34)
-                Image(systemName: icon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(color)
+    private var summary: some View {
+        HStack(spacing: 10) {
+            Text(summaryText)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
+                .animation(.default, value: summaryText)
+            Spacer()
+            if !viewModel.runningTwinIDs.isEmpty {
+                Button("Quit All") { viewModel.quitAll() }
+                    .glassButton()
+                    .controlSize(.small)
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(value)
-                    .font(.system(size: 15, weight: .bold))
-                Text(label)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.07), lineWidth: 1))
+        .frame(minHeight: 26)
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 20)
-                        .fill(Color.primary.opacity(0.06))
-                        .frame(width: 72, height: 72)
-                    Image(systemName: "square.on.square.dashed")
-                        .font(.system(size: 30, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
-                Text(viewModel.twins.isEmpty ? "Run Two Accounts Side by Side" : "No Matching Twins")
-                    .font(.system(size: 20, weight: .bold))
-                Text(viewModel.twins.isEmpty
-                     ? "Create an isolated twin copy of Claude, WhatsApp, or any Mac app — each with its own login, storage, and custom Black & White or Twin icon."
-                     : "Try adjusting your search query or filter.")
-                    .font(.system(size: 13))
+    private var summaryText: String {
+        let running = viewModel.runningTwinIDs.count
+        guard running > 0 else { return "Nothing running" }
+        let memory = viewModel.totalMemoryBytes
+        return "\(running) running" + (memory > 0 ? " · \(TwinStore.formattedBytes(memory)) of memory" : "")
+    }
+
+    private var welcome: some View {
+        VStack(spacing: 28) {
+            VStack(spacing: 14) {
+                TwinMark(size: 104)
+                Text("Two accounts, side by side")
+                    .font(.system(size: 26, weight: .bold))
+                Text("Make a second copy of an app with its own sign-in, its own data and its own icon.")
+                    .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 460)
+                    .frame(maxWidth: 400)
             }
-
-            if viewModel.twins.isEmpty {
-                HStack(spacing: 10) {
-                    Button {
-                        viewModel.selection = .browseApps
-                    } label: {
-                        Label("Browse Mac Apps", systemImage: "square.grid.2x2")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    Button {
-                        viewModel.pickAppFromFinder()
-                    } label: {
-                        Label("Pick Any .app…", systemImage: "folder")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-
-                    Button {
-                        viewModel.openCreateCustomWebTwin()
-                    } label: {
-                        Label("New Web Twin", systemImage: "globe")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+            HStack(spacing: 10) {
+                Button {
+                    viewModel.selection = .browseApps
+                } label: {
+                    Label("Choose an App", systemImage: "square.grid.2x2")
                 }
-
-                if !viewModel.popularApps.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Quick Twin From Your Mac")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 12)], spacing: 12) {
-                            ForEach(viewModel.popularApps) { app in
-                                Button {
-                                    viewModel.openCreateTwin(for: app)
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        Image(nsImage: viewModel.icon(for: app))
-                                            .resizable()
-                                            .interpolation(.high)
-                                            .scaledToFit()
-                                            .frame(width: 34, height: 34)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(app.name)
-                                                .font(.system(size: 12.5, weight: .semibold))
-                                                .lineLimit(1)
-                                            Text(app.recommendedMode.displayName)
-                                                .font(.system(size: 10.5))
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "plus.circle.fill")
-                                            .foregroundStyle(Color.accentColor)
-                                    }
-                                    .padding(10)
-                                    .background(RoundedRectangle(cornerRadius: 11).fill(Color(nsColor: .controlBackgroundColor)))
-                                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: 680)
-                    .padding(.top, 10)
+                .glassButton(prominent: true)
+                Button {
+                    viewModel.openCreateCustomWebTwin()
+                } label: {
+                    Label("Use a Website", systemImage: "globe")
                 }
+                .glassButton()
             }
+            .controlSize(.large)
+
+            frequentApps.frame(maxWidth: 620)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 52)
+        .padding(.top, 40)
+    }
+
+    @ViewBuilder
+    private var frequentApps: some View {
+        if !viewModel.frequentApps.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Apps you use most")
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.leading, 4)
+                HStack(spacing: 4) {
+                    ForEach(viewModel.frequentApps) { FrequentAppButton(viewModel: viewModel, app: $0) }
+                }
+                .padding(8)
+                .glassSurface(radius: 24)
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
+/// One of the user's own apps. Clicking it starts a twin of it.
+private struct FrequentAppButton: View {
+    let viewModel: TwinViewModel
+    let app: InstalledAppInfo
+    @Environment(\.twinTheme) private var theme
+    @State private var isHovering = false
+
+    var body: some View {
+        let count = viewModel.twinCount(for: app)
+        Button {
+            viewModel.openCreateTwin(for: app)
+        } label: {
+            VStack(spacing: 6) {
+                AppIcon(image: viewModel.icon(for: app), size: 46)
+                    .shadow(color: theme.glowA.opacity(isHovering ? 0.7 : 0), radius: 14)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.white, theme.accent)
+                            .opacity(isHovering ? 1 : 0)
+                    }
+                Text(app.name)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .lineLimit(1)
+                Text(count > 0 ? "\(count) twin\(count == 1 ? "" : "s")" : "Make a twin")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(LiftButtonStyle())
+        .animation(.smooth(duration: 0.25), value: isHovering)
+        .onHover { isHovering = $0 }
+        .help("Make a twin of \(app.name)")
+    }
+}
+
+/// Rises slightly under the pointer and dips when pressed.
+struct LiftButtonStyle: ButtonStyle {
+    @State private var isHovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : (isHovering ? 1.06 : 1))
+            .animation(.spring(duration: 0.25, bounce: 0.4), value: isHovering)
+            .animation(.spring(duration: 0.2), value: configuration.isPressed)
+            .onHover { isHovering = $0 }
     }
 }

@@ -72,9 +72,14 @@ public final class AppScanner: Sendable {
             }
         }
 
-        return results.sorted {
+        return results.filter { Self.canTwin(bundleIdentifier: $0.bundleIdentifier) }.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
+    }
+
+    /// Apple's own apps only run with Apple's signature, so a copy of one never opens.
+    public static func canTwin(bundleIdentifier: String) -> Bool {
+        !bundleIdentifier.lowercased().hasPrefix("com.apple.")
     }
 
     public func inspectApp(at appURL: URL) -> InstalledAppInfo? {

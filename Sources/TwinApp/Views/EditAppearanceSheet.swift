@@ -14,127 +14,82 @@ struct EditAppearanceSheet: View {
     @State private var isSaving: Bool = false
     @State private var localError: String?
 
-    private var baseIcon: NSImage {
-        if FileManager.default.fileExists(atPath: twin.originalAppPath) {
-            return IconRenderer.shared.sourceIcon(forAppPath: twin.originalAppPath)
-        }
-        return IconRenderer.shared.defaultWebAppIcon(name: twin.originalAppName, color: tagColor)
-    }
+    @State private var baseIcon = NSImage(size: NSSize(width: 1, height: 1))
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Edit Appearance")
-                        .font(.system(size: 18, weight: .bold))
-                    Text("Customize icon, badge, name, and tag for “\(twin.displayName)”.")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                }
+                Text("Change Name & Icon")
+                    .font(.system(size: 17, weight: .bold))
                 Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 19))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
-                .disabled(isSaving)
+                SheetCloseButton { dismiss() }
+                    .disabled(isSaving)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 20)
-            .padding(.bottom, 14)
-
-            Divider()
+            .padding(.horizontal, 22)
+            .padding(.vertical, 16)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    IconStudioView(
-                        baseIcon: baseIcon,
-                        config: $iconConfig,
-                        originalLabel: twin.originalAppName,
-                        twinLabel: displayName.isEmpty ? twin.displayName : displayName
-                    )
-
-                    Divider()
-
-                    HStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Display Name")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            TextField("Twin Name", text: $displayName)
-                                .textFieldStyle(.roundedBorder)
-                        }
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Tag")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            TextField("Work", text: $label)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 140)
-                        }
+                    IconStudioView(baseIcon: baseIcon, config: $iconConfig, originalLabel: twin.originalAppName, twinLabel: displayName)
+                    HStack(spacing: 12) {
+                        TextField("Name", text: $displayName)
+                        TextField("Tag", text: $label).frame(width: 130)
                     }
-
-                    HStack(spacing: 8) {
-                        Text("Tag Color")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        ForEach(CodableColor.presets, id: \.name) { preset in
-                            Button {
-                                tagColor = preset.color
-                            } label: {
-                                Circle()
-                                    .fill(preset.color.swiftUIColor)
-                                    .frame(width: 20, height: 20)
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(Color.white, lineWidth: tagColor == preset.color ? 2.5 : 0.75)
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    if let localError {
-                        Text(localError)
+                    .textFieldStyle(.roundedBorder)
+                    HStack(spacing: 4) {
+                        Text("Tag color")
                             .font(.system(size: 12))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(.secondary)
+                            .padding(.trailing, 6)
+                        ForEach(CodableColor.presets, id: \.name) { preset in
+                            ColorDot(preset: preset, isSelected: tagColor == preset.color) { tagColor = preset.color }
+                        }
                     }
+                    Divider()
+                    Text("Badge")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .padding(.bottom, -10)
+                    BadgeEditor(config: $iconConfig)
                 }
-                .padding(24)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 20)
+                .disabled(isSaving)
             }
+            .scrollContentBackground(.hidden)
 
-            Divider()
-
-            HStack {
-                if isSaving {
+            HStack(spacing: 10) {
+                if let localError {
+                    Text(localError).font(.system(size: 12)).foregroundStyle(.red)
+                } else if isSaving {
                     ProgressView().controlSize(.small)
-                    Text("Updating icon & re-signing twin…")
+                    Text("Saving…").font(.system(size: 12)).foregroundStyle(.secondary)
+                } else if viewModel.runningTwinIDs.contains(twin.id) {
+                    Text("The new icon appears the next time you open it.")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .disabled(isSaving)
-                Button("Save Changes") {
-                    save()
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(isSaving || displayName.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button { save() } label: { Text("Save").frame(minWidth: 80) }
+                    .glassButton(prominent: true)
+                    .controlSize(.large)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isSaving || displayName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 22)
             .padding(.vertical, 14)
         }
-        .frame(width: 650, height: 680)
+        .frame(width: 580, height: 600)
+        .background(ThemeBackdrop(phase: 2))
+        .interactiveDismissDisabled(isSaving)
         .onAppear {
             displayName = twin.displayName
             label = twin.label
             tagColor = twin.tagColor
             iconConfig = twin.iconConfig
+            baseIcon = FileManager.default.fileExists(atPath: twin.originalAppPath)
+                ? IconRenderer.shared.thumbnail(forAppPath: twin.originalAppPath, pixels: 512)
+                : IconRenderer.shared.webIcon(name: twin.originalAppName, color: twin.tagColor)
         }
     }
 
