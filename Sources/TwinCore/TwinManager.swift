@@ -1,6 +1,6 @@
 import AppKit
+import CryptoKit
 import Foundation
-import WebKit
 
 public enum TwinManagerError: LocalizedError {
     case missingSourceApp
@@ -10,6 +10,9 @@ public enum TwinManagerError: LocalizedError {
     case cloneFailed(String)
     case infoPlistInvalid
     case unsafeDeletionBlocked(String)
+    case needsAppManagement
+    case twinAppMissing(String)
+    case didNotOpen(String)
 
     public var errorDescription: String? {
         switch self {
@@ -27,6 +30,12 @@ public enum TwinManagerError: LocalizedError {
             return "Could not read or update the cloned app's Info.plist."
         case .unsafeDeletionBlocked(let reason):
             return "Safety guard blocked deletion: \(reason)"
+        case .needsAppManagement:
+            return "macOS stopped Twin from preparing the copy. Turn on Twin in System Settings › Privacy & Security › App Management, then try again."
+        case .twinAppMissing(let name):
+            return "“\(name)” is no longer where Twin created it. Delete it here and create it again."
+        case .didNotOpen(let name):
+            return "“\(name)” did not open. Some apps refuse to run as a copy. Delete this twin and make it again as a separate profile or web version, under More options."
         }
     }
 }
@@ -217,6 +226,8 @@ public final class TwinManager: @unchecked Sendable {
 
             if request.isolationOptions.stripURLSchemes {
                 plist.removeValue(forKey: "CFBundleURLTypes")
+            } else {
+                plist["CFBundleURLTypes"] = LinkRouter.twinURLTypes(from: plist)
             }
 
             if request.isolationOptions.disableAutoUpdater {
@@ -246,6 +257,7 @@ public final class TwinManager: @unchecked Sendable {
                 twinBundleId: twinBundleId
             )
             try writeLauncherConfig(config, to: resourcesURL.appendingPathComponent("twin-config.json"))
+            writeHelperStamp(for: launcherURL, resources: resourcesURL)
 
             // Remove any Finder custom Icon\r detritus before signing so codesign --verify --strict passes cleanly.
             removeFinderIconDetritus(at: twinAppURL)
@@ -283,8 +295,21 @@ public final class TwinManager: @unchecked Sendable {
         } catch {
             try? safeDeleteDataDirectory(dataDir)
             try? fm.removeItem(at: twinAppURL)
-            throw error
+            throw Self.isPermissionError(error) ? TwinManagerError.needsAppManagement : error
         }
+    }
+
+    /// macOS guards app bundles signed by other developers behind the App Management permission.
+    static func isPermissionError(_ error: Error) -> Bool {
+        if case CodeSignerError.signingFailed(let detail) = error {
+            return detail.localizedCaseInsensitiveContains("operation not permitted")
+        }
+        var current: NSError? = error as NSError
+        while let candidate = current {
+            if candidate.domain == NSPOSIXErrorDomain && candidate.code == Int(EPERM) { return true }
+            current = candidate.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
     }
 
     private func buildWebTwin(
@@ -371,6 +396,7 @@ public final class TwinManager: @unchecked Sendable {
                 twinBundleId: twinBundleId
             )
             try writeLauncherConfig(config, to: resourcesURL.appendingPathComponent("twin-config.json"))
+            writeHelperStamp(for: webHostURL, resources: resourcesURL)
 
             removeFinderIconDetritus(at: twinAppURL)
             progress?(0.76, "Signing Web Twin app…")
@@ -475,6 +501,7 @@ public final class TwinManager: @unchecked Sendable {
                 twinBundleId: twinBundleId
             )
             try writeLauncherConfig(config, to: resourcesURL.appendingPathComponent("twin-config.json"))
+            writeHelperStamp(for: launcherURL, resources: resourcesURL)
 
             removeFinderIconDetritus(at: twinAppURL)
             progress?(0.76, "Signing launcher wrapper…")
@@ -592,16 +619,23 @@ public final class TwinManager: @unchecked Sendable {
 
     // MARK: - Launch, Focus, Quit, Reset
 
-    public func launchTwin(_ twin: TwinRecord) throws {
-        // Focus if already running
+    @MainActor
+    public func launchTwin(_ twin: TwinRecord) async throws {
         if let running = runningApplication(for: twin) {
             running.activate(options: [])
             return
         }
+        guard FileManager.default.fileExists(atPath: twin.twinAppPath) else {
+            throw TwinManagerError.twinAppMissing(twin.displayName)
+        }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: twin.twinAppURL, configuration: config) { _, _ in }
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: twin.twinAppURL, configuration: config)
+        } catch {
+            throw TwinManagerError.didNotOpen(twin.displayName)
+        }
 
         var list = store.loadTwins()
         if let idx = list.firstIndex(where: { $0.id == twin.id }) {
@@ -620,11 +654,27 @@ public final class TwinManager: @unchecked Sendable {
         }
     }
 
+    /// Asks the twin to quit, waits for it, and forces it only if it has not gone after `timeout`.
+    private func quitAndWait(_ twin: TwinRecord, timeout: TimeInterval = 5) async {
+        quitTwin(twin)
+        let deadline = Date().addingTimeInterval(timeout)
+        while !runningApplications(for: twin).isEmpty && Date() < deadline {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let remaining = runningApplications(for: twin)
+        guard !remaining.isEmpty else { return }
+        remaining.forEach { $0.forceTerminate() }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+    }
+
     public func runningApplication(for twin: TwinRecord) -> NSRunningApplication? {
         runningApplications(for: twin).first
     }
 
     public func runningApplications(for twin: TwinRecord) -> [NSRunningApplication] {
+        if twin.mode == .directProfile {
+            return directProfileApplication(for: twin).map { [$0] } ?? []
+        }
         let targetStd = twin.twinAppURL.standardizedFileURL.path
         return NSWorkspace.shared.runningApplications.filter { app in
             if app.bundleIdentifier == twin.twinBundleIdentifier { return true }
@@ -633,18 +683,27 @@ public final class TwinManager: @unchecked Sendable {
         }
     }
 
+    /// An Isolated Profile twin runs the original app itself, so its bundle ID matches the user's own
+    /// copy. Only the pid recorded by the launcher tells them apart, and it is checked against the
+    /// launch time so that a reused pid can never point Twin at the original app.
+    private func directProfileApplication(for twin: TwinRecord) -> NSRunningApplication? {
+        let pidURL = twin.dataDirectoryURL.appendingPathComponent("running.pid")
+        guard let text = try? String(contentsOf: pidURL, encoding: .utf8),
+              let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+              app.bundleIdentifier == twin.originalBundleIdentifier,
+              let launched = app.launchDate,
+              let recorded = (try? FileManager.default.attributesOfItem(atPath: pidURL.path))?[.modificationDate] as? Date,
+              abs(recorded.timeIntervalSince(launched)) < 60
+        else { return nil }
+        return app
+    }
+
     public func resetTwinData(_ twin: TwinRecord) async throws {
-        if let app = runningApplication(for: twin) {
-            app.terminate()
-            try await Task.sleep(nanoseconds: 600_000_000)
-            if !app.isTerminated { app.forceTerminate() }
-        }
+        await quitAndWait(twin)
         try safeDeleteDataDirectory(twin.dataDirectoryURL)
         try prepareIsolatedDataDirectories(at: twin.dataDirectoryURL, symlinkUserFolders: twin.isolationOptions.symlinkUserFolders)
-
-        if twin.mode == .webTwin {
-            await removeWebKitDataStore(id: twin.id)
-        }
+        try removeHostLibraryData(for: twin)
     }
 
     // MARK: - Uninstall Plan & Safe Complete Removal
@@ -655,7 +714,7 @@ public final class TwinManager: @unchecked Sendable {
 
         let appExists = fm.fileExists(atPath: twin.twinAppPath)
         items.append(CleanupItem(
-            label: "Twin App Bundle",
+            label: "App",
             path: twin.twinAppPath,
             sizeBytes: appExists ? TwinStore.allocatedSize(of: twin.twinAppURL) : 0,
             exists: appExists
@@ -663,7 +722,7 @@ public final class TwinManager: @unchecked Sendable {
 
         let dataExists = fm.fileExists(atPath: twin.dataDirectoryPath)
         items.append(CleanupItem(
-            label: "Isolated Data & Sessions",
+            label: "Data and sign-ins",
             path: twin.dataDirectoryPath,
             sizeBytes: dataExists ? TwinStore.allocatedSize(of: twin.dataDirectoryURL) : 0,
             exists: dataExists,
@@ -673,7 +732,7 @@ public final class TwinManager: @unchecked Sendable {
         let cacheIcon = store.iconCacheURL(for: twin.id)
         if fm.fileExists(atPath: cacheIcon.path) {
             items.append(CleanupItem(
-                label: "Cached Icon Preview",
+                label: "Icon",
                 path: cacheIcon.path,
                 sizeBytes: TwinStore.allocatedSize(of: cacheIcon),
                 exists: true
@@ -701,7 +760,7 @@ public final class TwinManager: @unchecked Sendable {
         )
     }
 
-    public func uninstallTwin(_ twin: TwinRecord, includeHostRemnants: Bool = true, removeWebKitStore: Bool? = nil) async throws {
+    public func uninstallTwin(_ twin: TwinRecord) async throws {
         // Hard safety invariants: NEVER allow touching the original app or original bundle ID.
         guard twin.twinBundleIdentifier.hasPrefix("com.twinapp.instance.") else {
             throw TwinManagerError.unsafeDeletionBlocked("Twin bundle identifier does not belong to Twin.")
@@ -722,14 +781,7 @@ public final class TwinManager: @unchecked Sendable {
         }
 
         // 1. Terminate running twin instances (never original!)
-        let running = runningApplications(for: twin)
-        for app in running { app.terminate() }
-        if !running.isEmpty {
-            try? await Task.sleep(nanoseconds: 700_000_000)
-            for app in runningApplications(for: twin) where !app.isTerminated {
-                app.forceTerminate()
-            }
-        }
+        await quitAndWait(twin)
 
         // 2. Unregister from LaunchServices before deleting
         unregisterFromLaunchServices(appURL: twin.twinAppURL)
@@ -744,27 +796,20 @@ public final class TwinManager: @unchecked Sendable {
         // 4. Safely unlink symlinks first, then delete isolated data folder
         try safeDeleteDataDirectory(twin.dataDirectoryURL)
 
+        // This removes only the link; what it pointed at is already gone.
+        unlink(paths.shortLink(for: twin.id).path)
+        rmdir(paths.shortLink(for: twin.id).deletingLastPathComponent().path)
+
         // 5. Remove cached icon preview
         let iconCache = store.iconCacheURL(for: twin.id)
         if fm.fileExists(atPath: iconCache.path) {
             try? fm.removeItem(at: iconCache)
         }
 
-        // 6. Remove twin-specific host ~/Library remnants (scoped strictly to twinBundleIdentifier)
-        if includeHostRemnants {
-            for remnant in paths.hostLibraryRemnants(for: twin.twinBundleIdentifier) {
-                if fm.fileExists(atPath: remnant.url.path) {
-                    try? fm.removeItem(at: remnant.url)
-                }
-            }
-        }
+        // 6. Remove what the system keeps for this twin in ~/Library, web sign-ins included
+        try removeHostLibraryData(for: twin)
 
-        // 7. Remove WebKit persistent data store if Web Twin
-        if twin.mode == .webTwin && (removeWebKitStore ?? true) {
-            await removeWebKitDataStore(id: twin.id)
-        }
-
-        // 8. Remove record from registry
+        // 7. Remove record from registry
         var list = store.loadTwins()
         list.removeAll { $0.id == twin.id }
         try store.saveTwins(list)
@@ -865,8 +910,6 @@ public final class TwinManager: @unchecked Sendable {
         // Restrict isolated data directory to current user only (0700).
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dataDir.path)
 
-        ensureIsolatedKeychainIfPossible(in: homeDir)
-
         if symlinkUserFolders {
             let realHome = paths.userHomeURL
             let folderLinks: [(relative: String, target: URL)] = [
@@ -887,81 +930,63 @@ public final class TwinManager: @unchecked Sendable {
         }
     }
 
-    /// Upgrades existing nativeClone / directProfile twins if Twin.app ships a newer TwinLauncher
-    /// (e.g., to add isolated login.keychain-db support without deleting/recreating the twin).
+    /// Installs this version's launcher or web host into twins made by an older version. The new
+    /// launcher moves a twin's saved keychain over on its next launch, so nobody has to recreate one.
+    /// Running twins are skipped and picked up next time.
     public func upgradeExistingTwinLaunchersIfNeeded() -> Int {
-        guard let bundledLauncher = helpers?.launcherURL,
-              let bundledData = try? Data(contentsOf: bundledLauncher) else {
-            return 0
-        }
+        guard let helpers else { return 0 }
         let fm = FileManager.default
-        let twins = store.loadTwins()
         var upgradedCount = 0
 
-        for twin in twins where twin.mode == .nativeClone || twin.mode == .directProfile {
-            let appURL = twin.twinAppURL
-            guard fm.fileExists(atPath: appURL.path) else { continue }
-            let destLauncher = appURL.appendingPathComponent("Contents/MacOS/TwinLauncher")
-            guard fm.fileExists(atPath: destLauncher.path) else { continue }
-
-            // Always ensure isolated login.keychain-db exists for existing twins too.
-            if twin.isolationOptions.isolateHomeDirectory {
-                ensureIsolatedKeychainIfPossible(in: twin.dataDirectoryURL.appendingPathComponent("Home", isDirectory: true))
-            }
-
-            let existingData = try? Data(contentsOf: destLauncher)
-            if existingData == bundledData { continue }
+        for twin in store.loadTwins() {
+            let name = twin.mode == .webTwin ? "TwinWebHost" : "TwinLauncher"
+            let bundled = twin.mode == .webTwin ? helpers.webHostURL : helpers.launcherURL
+            let installed = twin.twinAppURL.appendingPathComponent("Contents/MacOS/\(name)")
+            let stampURL = twin.twinAppURL.appendingPathComponent("Contents/Resources/twin-helper.version")
+            // Signing rewrites the installed binary, so compare a stamp of the source rather than the file.
+            guard fm.fileExists(atPath: installed.path), let stamp = Self.helperStamp(bundled),
+                  (try? String(contentsOf: stampURL, encoding: .utf8)) != stamp,
+                  runningApplications(for: twin).isEmpty
+            else { continue }
 
             do {
-                try fm.removeItem(at: destLauncher)
-                try fm.copyItem(at: bundledLauncher, to: destLauncher)
-                try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: destLauncher.path)
-                removeFinderIconDetritus(at: appURL)
+                try fm.removeItem(at: installed)
+                try fm.copyItem(at: bundled, to: installed)
+                try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: installed.path)
+                try stamp.write(to: stampURL, atomically: true, encoding: .utf8)
+                let configURL = twin.twinAppURL.appendingPathComponent("Contents/Resources/twin-config.json")
+                if let data = try? Data(contentsOf: configURL),
+                   var config = try? JSONDecoder().decode(TwinLauncherConfig.self, from: data) {
+                    config.shortDir = paths.shortLink(for: twin.id).path
+                    try writeLauncherConfig(config, to: configURL)
+                }
+                removeFinderIconDetritus(at: twin.twinAppURL)
                 if twin.mode == .nativeClone {
-                    let origEnt = CodeSigner.extractEntitlements(from: twin.originalAppURL)
                     try CodeSigner.resignBundleAdHoc(
-                        at: appURL,
-                        originalEntitlements: origEnt,
+                        at: twin.twinAppURL,
+                        originalEntitlements: CodeSigner.extractEntitlements(from: twin.originalAppURL),
                         isElectronOrChromium: twin.engine == .electron || twin.engine == .chromium
                     )
                 } else {
-                    try CodeSigner.resignSimpleApp(at: appURL)
+                    try CodeSigner.resignSimpleApp(at: twin.twinAppURL)
                 }
-                touchDirectoryTimestamp(appURL)
+                touchDirectoryTimestamp(twin.twinAppURL)
                 upgradedCount += 1
             } catch {
-                // Skip silently on individual failures so other twins still upgrade.
+                // Skip individual failures so the other twins still upgrade.
             }
         }
         return upgradedCount
     }
 
-    public func ensureIsolatedKeychainIfPossible(in homeDir: URL) {
-        let fm = FileManager.default
-        let resolvedHome = homeDir.resolvingSymlinksInPath().standardizedFileURL.path
-        let realHome = paths.userHomeURL.resolvingSymlinksInPath().standardizedFileURL.path
-        // Hard safety guard: never touch the user's real login keychain.
-        guard resolvedHome != realHome else { return }
-        // Skip spawning securityd when running headless inside CLI/xctest without a GUI app context.
-        guard let security = ShellRunner.findExecutable("security") else { return }
-        let keychainsDir = URL(fileURLWithPath: resolvedHome).appendingPathComponent("Library/Keychains", isDirectory: true)
-        let prefsDir = URL(fileURLWithPath: resolvedHome).appendingPathComponent("Library/Preferences", isDirectory: true)
-        try? fm.createDirectory(at: keychainsDir, withIntermediateDirectories: true)
-        try? fm.createDirectory(at: prefsDir, withIntermediateDirectories: true)
+    private static func helperStamp(_ url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
 
-        let kcPath = keychainsDir.appendingPathComponent("login.keychain-db").path
-        let env = ["HOME": resolvedHome, "CFFIXED_USER_HOME": resolvedHome]
-
-        if !fm.fileExists(atPath: kcPath) {
-            let create = ShellRunner.run(executable: security, arguments: ["create-keychain", "-p", "", kcPath], environment: env)
-            guard create.succeeded, fm.fileExists(atPath: kcPath) else { return }
-            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: kcPath)
-            _ = ShellRunner.run(executable: security, arguments: ["set-keychain-settings", kcPath], environment: env)
-        }
-        if fm.fileExists(atPath: kcPath) {
-            _ = ShellRunner.run(executable: security, arguments: ["default-keychain", "-d", "user", "-s", kcPath], environment: env)
-            _ = ShellRunner.run(executable: security, arguments: ["list-keychains", "-d", "user", "-s", kcPath], environment: env)
-        }
+    private func writeHelperStamp(for helper: URL, resources: URL) {
+        guard let stamp = Self.helperStamp(helper) else { return }
+        try? stamp.write(to: resources.appendingPathComponent("twin-helper.version"), atomically: true, encoding: .utf8)
     }
 
     private func cloneAppBundle(from source: URL, to destination: URL) throws {
@@ -976,6 +1001,9 @@ public final class TwinManager: @unchecked Sendable {
         try? FileManager.default.removeItem(at: destination)
         let regular = ShellRunner.run(executable: cp, arguments: ["-R", source.path, destination.path])
         if !regular.succeeded {
+            if (regular.stderr + cow.stderr).localizedCaseInsensitiveContains("operation not permitted") {
+                throw TwinManagerError.needsAppManagement
+            }
             throw TwinManagerError.cloneFailed(regular.stderr.isEmpty ? cow.stderr : regular.stderr)
         }
     }
@@ -1026,6 +1054,7 @@ public final class TwinManager: @unchecked Sendable {
             cacheDir: dataDir.appendingPathComponent("Cache").path,
             profileDir: dataDir.appendingPathComponent("Profile").path,
             tmpDir: dataDir.appendingPathComponent("tmp").path,
+            shortDir: paths.shortLink(for: twinId).path,
             webURL: webURL,
             isolateHome: options.isolateHomeDirectory,
             symlinkUserFolders: options.symlinkUserFolders,
@@ -1077,13 +1106,17 @@ public final class TwinManager: @unchecked Sendable {
         ShellRunner.run(executable: ls, arguments: ["-u", appURL.path])
     }
 
-    @MainActor
-    private func removeWebKitDataStore(id: UUID) async {
-        guard NSApp != nil else { return }
-        await withCheckedContinuation { continuation in
-            WKWebsiteDataStore.remove(forIdentifier: id) { _ in
-                continuation.resume()
-            }
+    /// Deletes what the system keeps for this twin in the user's Library, including a web twin's cookies
+    /// and sign-ins, which WebKit files under the twin's own bundle ID.
+    private func removeHostLibraryData(for twin: TwinRecord) throws {
+        let remnants = paths.hostLibraryRemnants(for: twin.twinBundleIdentifier)
+        guard !remnants.isEmpty else { return }
+        // The preferences daemon writes its cached copy back unless it is told to forget it first.
+        if let defaults = ShellRunner.findExecutable("defaults") {
+            ShellRunner.run(executable: defaults, arguments: ["delete", twin.twinBundleIdentifier])
+        }
+        for remnant in remnants where FileManager.default.fileExists(atPath: remnant.url.path) {
+            try FileManager.default.removeItem(at: remnant.url)
         }
     }
 }
