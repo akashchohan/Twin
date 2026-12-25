@@ -18,13 +18,17 @@
   <a href="#about">About</a>
 </p>
 
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo.webp" width="520" alt="Demo: a second copy of VS Code is made in Twin, then both copies open side by side with separate sign-ins"></a>
+</p>
+
+<p align="center"><a href="docs/demo.mp4">Watch the full-quality video</a> (33 seconds, no sound)</p>
+
 **After the download:** drag Twin into Applications and open it. macOS shows a warning the first time. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. [All the steps, and a way without the warning](#install).
 
 Twin makes a second copy of an app, with its own sign-in, settings and icon. Your work account stays open in one and your personal account in the other, so you never have to switch. It works with websites too.
 
 > **Public beta.** Twin works for its author every day and needs testers. If something breaks, [open an issue](https://github.com/akashchohan/Twin/issues) with the app, its version and your macOS version.
-
-![The Twin window with four twins and the most-used apps](docs/dashboard.png)
 
 ## What it does
 
@@ -38,10 +42,10 @@ Twin makes a second copy of an app, with its own sign-in, settings and icon. You
 - **Five themes**, light and dark, led by Cauta’s green glow, with Liquid Glass on macOS 26 and later.
 
 <p>
-  <img src="docs/create.png" width="49%" alt="Making a twin and choosing its icon">
-  <img src="docs/web.png" width="49%" alt="Making a twin of a website">
-  <img src="docs/light.png" width="49%" alt="Twin in light mode">
-  <img src="docs/about.png" width="49%" alt="About Twin by Cauta">
+  <img src="docs/dashboard.png" width="49%" alt="Twin's home screen with five twins, two of them running">
+  <img src="docs/side-by-side.png" width="49%" alt="Two copies of VS Code open at the same time: Work in a project, Personal asking for its own sign-in">
+  <img src="docs/create.png" width="49%" alt="Making a twin of GitHub Desktop and choosing its icon, name and tag">
+  <img src="docs/light.png" width="49%" alt="Memory and storage used by each twin, in light mode">
 </p>
 
 ## Install
