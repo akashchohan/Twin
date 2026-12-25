@@ -2,7 +2,7 @@
   <img src="docs/logo.svg" width="240" alt="Twin logo">
 </p>
 
-<h1 align="center">Twin by Cauta</h1>
+<h1 align="center">Twin by Cauta <sup><code>public beta</code></sup></h1>
 
 <p align="center">Use two accounts of the same Mac app at the same time.</p>
 
@@ -13,6 +13,8 @@
 </p>
 
 Twin makes a second copy of an app, with its own sign-in, settings and icon. Your work account stays open in one and your personal account in the other, so you never have to switch. It works with websites too.
+
+> **Public beta.** Twin works for its author every day and needs testers. If something breaks, [open an issue](https://github.com/akashchohan/Twin/issues) with the app, its version and your macOS version.
 
 ![The Twin window with four twins and the most-used apps](docs/dashboard.png)
 
@@ -100,9 +102,13 @@ Twin suggests one for each app. You can change it under More options.
 
 It has been tested on macOS 27 with Claude, GitHub Desktop, Spotify, Visual Studio Code, Chrome, balenaEtcher and WhatsApp Web. If an app does not work, please [open an issue](https://github.com/akashchohan/Twin/issues) with its name and version.
 
+## Is it better than the others?
+
+Other apps do this job too, such as [Parall](https://parall.app/), [MacDupl](https://macdupl.app/), [Mitosis](https://mitosis.theavni.studio/) and [Parallel Spaces](https://parallelspaces.app/). We make no claim until it is measured. The [benchmark](docs/BENCHMARK.md) says how they will be tested, and every result will be shown, also where Twin loses. Parallel Spaces is included only if a version can be tested.
+
 ## How it was made
 
-I built the first version in a day, a few weeks before Christmas, so I could stop switching between accounts. I used it myself, then spent some free time over Christmas polishing it for everyone else.
+I built the first version in a day, so I could stop switching between accounts. I used it myself, then spent some free time over Christmas polishing it for everyone else.
 
 It is written in Swift and SwiftUI, with a small Objective-C launcher that starts each copy in its own home folder.
 
@@ -123,8 +129,8 @@ swift test
 **Akash Chohan**, founder. Engineer working on intelligent sensing, embedded electronics and on-device AI.
 [GitHub](https://github.com/akashchohan) · [LinkedIn](https://www.linkedin.com/in/akashchohan/) · [Website](https://www.akashchohan.com/)
 
-**Cauta** is Akash’s independent research into private, on-device AI that extends what a person can do. It is a research programme and not a company. Twin is one of its tools.
-[Cauta on GitHub](https://github.com/akashchohan/cautalabs)
+**CautaLabs** is Akash’s independent research lab, and not a company. It builds new human abilities and tests whether people can learn them. Twin is a small tool made along the way, and Cauta is the lab’s own AI.
+[CautaLabs on GitHub](https://github.com/akashchohan/cautalabs)
 
 ## License
 

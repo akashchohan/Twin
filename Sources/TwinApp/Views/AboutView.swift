@@ -22,7 +22,7 @@ struct AboutView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                 if !version.isEmpty {
-                    Text("Version \(version)")
+                    Text("Version \(version) · Public beta")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.tertiary)
                 }
@@ -35,9 +35,9 @@ struct AboutView: View {
                     link("LinkedIn", "https://www.linkedin.com/in/akashchohan/")
                     link("Website", "https://www.akashchohan.com/")
                 }
-                card("Cauta", role: "Independent research",
-                     detail: "Akash’s own research into private, on-device AI that extends what a person can do. Twin is one of its tools.") {
-                    link("Cauta on GitHub", "https://github.com/akashchohan/cautalabs")
+                card("CautaLabs", role: "Independent research",
+                     detail: "Akash’s independent research lab. It builds new human abilities and tests whether people can learn them. Twin is a small tool made along the way.") {
+                    link("CautaLabs on GitHub", "https://github.com/akashchohan/cautalabs")
                 }
             }
 
