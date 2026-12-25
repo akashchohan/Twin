@@ -37,17 +37,32 @@ Twin makes a second copy of an app, with its own sign-in, settings and icon. You
 
 You need a Mac with Apple silicon and macOS 14 or later.
 
-1. Download **Twin-by-Cauta-1.1.0.dmg** from the [latest release](https://github.com/akashchohan/Twin/releases/latest) and open it.
-2. Drag **Twin by Cauta** onto the Applications folder, then open it from there.
-3. macOS will say it could not check the app. Click **Done**, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
+### Easiest: one line, no warning
 
-You do step 3 once. It is needed because Twin is not notarized by Apple, which requires a paid developer account.
+1. Open **Terminal** (press ⌘ Space, type `Terminal`, press Return).
+2. Paste this line and press Return:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akashchohan/Twin/main/install.sh | bash
+```
+
+Twin installs and opens by itself. Run the same line again to update. It asks for no password and changes no security settings, and you can [read the script](install.sh) first.
+
+### Or use the DMG
+
+1. Download the DMG from the [latest release](https://github.com/akashchohan/Twin/releases/latest) and open it.
+2. Drag **Twin by Cauta** onto the Applications folder, then open it from there.
+3. macOS will say it could not check the app. Click **Done**, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You do this once.
+
+The warning appears because Twin is not notarized by Apple, which requires a paid developer account.
+
+### First run
 
 On first run, Twin creates a folder for your twins and checks your keychain. It needs no macOS permission to make, open or delete twins, so you will not see it listed under App Management.
 
 ### Build it yourself
 
-This avoids the warning. You need Xcode 26 or later.
+You need Xcode 26 or later.
 
 ```bash
 git clone https://github.com/akashchohan/Twin.git
