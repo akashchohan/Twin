@@ -1,4 +1,0 @@
-module TwinCore {
-header "TwinCore-Swift.h"
-export *
-}
