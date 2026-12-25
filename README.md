@@ -81,3 +81,7 @@ swift test
 | `Sources/TwinLauncher` | Starts a copy with its own home folder and keychain |
 | `Sources/TwinWebHost` | The window used by web twins |
 | `Tests` | Tests for making, opening and deleting twins, keychains and links |
+
+## License
+
+Twin is free and open source under the [MIT License](LICENSE).
