@@ -13,7 +13,7 @@ export SWIFT_MODULECACHE_PATH="$CACHE_DIR/swift"
 export TMPDIR="$CACHE_DIR/tmp"
 
 BUILD_DIR="$ROOT_DIR/build"
-APP_BUNDLE="$BUILD_DIR/Twin.app"
+APP_BUNDLE="$BUILD_DIR/Twin by Cauta.app"
 CONTENTS="$APP_BUNDLE/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
@@ -48,7 +48,7 @@ echo "==> Generating Twin app icon…"
 mkdir -p "$ROOT_DIR/Resources"
 "$TOOLCHAIN/swift" -sdk "$SDK_PATH" -module-cache-path "$CACHE_DIR/swift" "$ROOT_DIR/scripts/generate_app_icon.swift" "$ROOT_DIR/Resources/TwinIcon.icns"
 
-echo "==> Assembling Twin.app…"
+echo "==> Assembling Twin by Cauta.app…"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$MACOS" "$RESOURCES"
 
@@ -78,7 +78,7 @@ if [[ "$SIGN_IDENTITY" == "-" ]]; then
 else
   SIGN_FLAGS=(--timestamp --options runtime)
 fi
-echo "==> Signing Twin.app (${SIGN_IDENTITY})…"
+echo "==> Signing Twin by Cauta.app (${SIGN_IDENTITY})…"
 for item in "$RESOURCES/TwinLauncher" "$RESOURCES/TwinWebHost" "$APP_BUNDLE"; do
   /usr/bin/codesign --force --sign "$SIGN_IDENTITY" "${SIGN_FLAGS[@]}" "$item"
 done
