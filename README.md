@@ -19,10 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo.webp" width="520" alt="Demo: a second copy of VS Code is made in Twin, then both copies open side by side with separate sign-ins"></a>
+  <img src="docs/demo.webp" width="520" alt="Demo: a second copy of VS Code is made in Twin, then both copies open side by side with separate sign-ins">
 </p>
-
-<p align="center"><a href="docs/demo.mp4">Watch the full-quality video</a> (33 seconds, no sound)</p>
 
 **After the download:** drag Twin into Applications and open it. macOS shows a warning the first time. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. [All the steps, and a way without the warning](#install).
 
