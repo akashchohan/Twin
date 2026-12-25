@@ -2,155 +2,165 @@ import SwiftUI
 import TwinCore
 
 struct StorageView: View {
-    let viewModel: TwinViewModel
+    @Bindable var viewModel: TwinViewModel
+    @State private var isConfirmingCleanup = false
+
+    private var twinsBySize: [TwinRecord] {
+        viewModel.twins.sorted { ($0.cachedDiskSizeBytes ?? 0) > ($1.cachedDiskSizeBytes ?? 0) }
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Total Twin Storage")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                        Text(TwinStore.formattedBytes(viewModel.totalDiskBytes))
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                        Text("Native Clones use APFS copy-on-write so shared app binaries consume minimal extra space.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button {
-                        Task { await viewModel.refreshDiskSizes() }
-                    } label: {
-                        Label("Recalculate", systemImage: "arrow.clockwise")
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .padding(18)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color(nsColor: .controlBackgroundColor)))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-
-                // Per-twin storage breakdown
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Installed Twins")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-
-                    if viewModel.twins.isEmpty {
-                        Text("No twins created yet.")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(.tertiary)
-                            .padding(.vertical, 12)
-                    } else {
-                        ForEach(viewModel.twins.sorted { ($0.cachedDiskSizeBytes ?? 0) > ($1.cachedDiskSizeBytes ?? 0) }) { twin in
-                            HStack(spacing: 12) {
-                                Image(nsImage: viewModel.icon(for: twin))
-                                    .resizable()
-                                    .interpolation(.high)
-                                    .scaledToFit()
-                                    .frame(width: 34, height: 34)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(twin.displayName)
-                                        .font(.system(size: 13, weight: .semibold))
-                                    Text(twin.dataDirectoryPath)
-                                        .font(.system(size: 10.5, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                }
-                                Spacer()
-                                Text(TwinStore.formattedBytes(twin.cachedDiskSizeBytes ?? 0))
-                                    .font(.system(size: 12, design: .monospaced))
-                                Button("Open Folder") {
-                                    viewModel.openDataFolder(twin)
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                Button(role: .destructive) {
-                                    viewModel.requestUninstall(twin)
-                                } label: {
-                                    Text("Uninstall")
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .tint(.red)
-                            }
-                            .padding(11)
-                            .background(RoundedRectangle(cornerRadius: 11).fill(Color(nsColor: .controlBackgroundColor)))
-                            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Color.primary.opacity(0.07), lineWidth: 1))
-                        }
-                    }
-                }
-
-                Divider()
-
-                // Orphan scanner
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Leftover & Orphan Scanner")
-                                .font(.system(size: 13, weight: .semibold))
-                            Text("Finds stray twin app bundles or data folders that are no longer registered in Twin.")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button {
-                            viewModel.scanOrphans()
-                        } label: {
-                            Label("Scan Now", systemImage: "magnifyingglass")
-                        }
-                        .buttonStyle(.bordered)
-
-                        if !viewModel.orphanItems.isEmpty {
-                            Button(role: .destructive) {
-                                viewModel.cleanupOrphans()
-                            } label: {
-                                Label("Remove All (\(viewModel.orphanItems.count))", systemImage: "trash")
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.red)
-                        }
-                    }
-
-                    if viewModel.orphanItems.isEmpty {
-                        HStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            Text("No orphaned twin files detected.")
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.green.opacity(0.07)))
-                    } else {
-                        ForEach(viewModel.orphanItems) { item in
-                            HStack {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.orange)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.label).font(.system(size: 12, weight: .medium))
-                                    Text(item.path)
-                                        .font(.system(size: 10.5, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                Text(TwinStore.formattedBytes(item.sizeBytes))
-                                    .font(.system(size: 11, design: .monospaced))
-                            }
-                            .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 9).fill(Color.orange.opacity(0.09)))
-                        }
-                    }
-                }
+            VStack(alignment: .leading, spacing: 18) {
+                memorySection
+                storageSection
+                leftoversSection
             }
             .padding(24)
         }
-        .navigationTitle("Storage & Cleanup")
-        .onAppear {
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Memory & Storage")
+        .task {
             viewModel.scanOrphans()
+            await viewModel.refreshDiskSizes()
         }
+        .confirmationDialog(
+            "Delete \(viewModel.orphanItems.count) leftover item\(viewModel.orphanItems.count == 1 ? "" : "s")?",
+            isPresented: $isConfirmingCleanup
+        ) {
+            Button("Delete", role: .destructive) { viewModel.cleanupOrphans() }
+        } message: {
+            Text("They belong to twins that are no longer in your list. This cannot be undone.")
+        }
+    }
+
+    private var memorySection: some View {
+        section("Memory", total: viewModel.totalMemoryBytes) {
+            if !viewModel.runningTwinIDs.isEmpty {
+                Button("Quit All") { viewModel.quitAll() }
+                    .glassButton()
+                    .controlSize(.small)
+            }
+        } content: {
+            if viewModel.runningTwins.isEmpty {
+                note("No twins are running, so they are using no memory.")
+            }
+            ForEach(viewModel.runningTwins) { twin in
+                let bytes = viewModel.memoryByTwin[twin.id] ?? 0
+                usageRow(twin, bytes: bytes, of: viewModel.totalMemoryBytes) {
+                    Button("Quit") { viewModel.quit(twin) }
+                }
+            }
+            Divider()
+            Picker("Quit twins I’m not using", selection: $viewModel.settings.sleepAfterMinutes) {
+                Text("Never").tag(0)
+                Text("After 15 minutes").tag(15)
+                Text("After 30 minutes").tag(30)
+                Text("After 1 hour").tag(60)
+                Text("After 3 hours").tag(180)
+            }
+            .fixedSize()
+            .onChange(of: viewModel.settings.sleepAfterMinutes) { viewModel.saveSettings() }
+            note("A twin that has quit cannot show notifications. Your sign-in and data are kept.")
+        }
+    }
+
+    private var storageSection: some View {
+        section("Storage", total: viewModel.totalDiskBytes) {
+            EmptyView()
+        } content: {
+            if viewModel.twins.isEmpty { note("You have no twins yet.") }
+            ForEach(twinsBySize) { twin in
+                usageRow(twin, bytes: twin.cachedDiskSizeBytes ?? 0, of: viewModel.totalDiskBytes) {
+                    Button("Delete…") { viewModel.requestUninstall(twin) }
+                }
+            }
+            if viewModel.twins.contains(where: { $0.mode == .nativeClone }) {
+                note("Copies share their files with the original app, so the real space used is lower than shown.")
+            }
+        }
+    }
+
+    private var leftoversSection: some View {
+        section("Leftovers", total: viewModel.orphanItems.reduce(0) { $0 + $1.sizeBytes }) {
+            if !viewModel.orphanItems.isEmpty {
+                Button("Delete All…") { isConfirmingCleanup = true }
+                    .glassButton()
+                    .controlSize(.small)
+            }
+        } content: {
+            if viewModel.orphanItems.isEmpty { note("Nothing left behind by deleted twins.") }
+            ForEach(viewModel.orphanItems) { item in
+                HStack {
+                    Text(URL(fileURLWithPath: item.path).lastPathComponent)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Text(TwinStore.formattedBytes(item.sizeBytes))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .font(.system(size: 12.5))
+                .help(item.path)
+            }
+        }
+    }
+
+    private func section<Accessory: View, Content: View>(
+        _ title: String, total: Int64,
+        @ViewBuilder accessory: () -> Accessory,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.system(size: 15, weight: .semibold))
+                if total > 0 {
+                    Text(TwinStore.formattedBytes(total))
+                        .font(.system(size: 13))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                        .animation(.default, value: total)
+                }
+                Spacer()
+                accessory()
+            }
+            content()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface(radius: 22)
+    }
+
+    private func usageRow<Action: View>(_ twin: TwinRecord, bytes: Int64, of total: Int64, @ViewBuilder action: () -> Action) -> some View {
+        HStack(spacing: 12) {
+            AppIcon(image: viewModel.icon(for: twin), size: 30)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(twin.displayName).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    Spacer()
+                    Text(TwinStore.formattedBytes(bytes))
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                GeometryReader { proxy in
+                    Capsule().fill(.primary.opacity(0.08))
+                    Capsule().fill(.tint)
+                        .frame(width: total > 0 ? max(4, proxy.size.width * Double(bytes) / Double(total)) : 0)
+                        .animation(.smooth(duration: 0.5), value: bytes)
+                }
+                .frame(height: 5)
+                .accessibilityHidden(true)
+            }
+            action().controlSize(.small)
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

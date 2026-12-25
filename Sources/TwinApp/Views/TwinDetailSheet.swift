@@ -19,77 +19,59 @@ struct TwinDetailSheet: View {
                         .font(.system(size: 18, weight: .bold))
                     HStack(spacing: 6) {
                         PillBadge(text: twin.label, color: twin.tagColor.swiftUIColor)
-                        PillBadge(text: twin.mode.displayName, color: TwinTheme.modeColor(twin.mode))
+                        PillBadge(text: twin.mode.plainName, color: TwinTheme.modeColor(twin.mode))
                         PillBadge(text: twin.engine.label, color: .secondary)
                     }
                 }
                 Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 19))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
+                SheetCloseButton { dismiss() }
             }
             .padding(22)
 
-            Divider()
-
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    infoGroup("Isolation Verification") {
-                        infoRow("Twin Bundle ID", twin.twinBundleIdentifier)
-                        infoRow("Original Bundle ID", twin.originalBundleIdentifier)
-                        infoRow("App Bundle Path", twin.twinAppPath)
-                        infoRow("Original App Path", twin.originalAppPath)
-                        infoRow("Isolated Data Folder", twin.dataDirectoryPath)
-                        if let webURL = twin.webURL {
-                            infoRow("Web URL", webURL)
-                        }
-                        infoRow("Total Disk Usage", TwinStore.formattedBytes(twin.cachedDiskSizeBytes ?? 0))
+                VStack(alignment: .leading, spacing: 16) {
+                    infoGroup("Where it lives") {
+                        infoRow("App", twin.twinAppPath)
+                        infoRow("Data", twin.dataDirectoryPath)
+                        infoRow("Bundle ID", twin.twinBundleIdentifier)
+                        if let webURL = twin.webURL { infoRow("Website", webURL) }
                     }
-
+                    infoGroup("Copied from") {
+                        infoRow("App", twin.originalAppPath)
+                        infoRow("Version", twin.originalVersion)
+                    }
                     if twin.mode != .webTwin {
-                        infoGroup("Active Isolation Rules") {
-                            ruleRow("Isolated HOME & ~/Library", enabled: twin.isolationOptions.isolateHomeDirectory)
-                            ruleRow("Safe Desktop/Documents/Downloads Symlinks", enabled: twin.isolationOptions.symlinkUserFolders)
-                            ruleRow("URL Schemes Stripped (No Link Clash)", enabled: twin.isolationOptions.stripURLSchemes)
-                            ruleRow("Auto-Updater Disabled", enabled: twin.isolationOptions.disableAutoUpdater)
-                            ruleRow("Isolated Mock Keychain Flag", enabled: twin.isolationOptions.useMockKeychain)
+                        infoGroup("Separation") {
+                            ruleRow("Separate settings and sign-ins", enabled: twin.isolationOptions.isolateHomeDirectory)
+                            ruleRow("Private keychain", enabled: twin.isolationOptions.isolateHomeDirectory)
+                            ruleRow("Shares Desktop, Documents and Downloads", enabled: twin.isolationOptions.symlinkUserFolders)
+                            if twin.mode == .nativeClone {
+                                ruleRow("Browser sign-ins return here", enabled: !twin.isolationOptions.stripURLSchemes)
+                                ruleRow("Automatic updates off", enabled: twin.isolationOptions.disableAutoUpdater)
+                            }
                         }
                     }
                 }
-                .padding(22)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 18)
             }
-
-            Divider()
+            .scrollContentBackground(.hidden)
 
             HStack(spacing: 10) {
-                Button("Reveal App") { viewModel.revealAppInFinder(twin) }
-                    .buttonStyle(.bordered)
+                Button("Show in Finder") { viewModel.revealAppInFinder(twin) }
                 Button("Open Data Folder") { viewModel.openDataFolder(twin) }
-                    .buttonStyle(.bordered)
                 Spacer()
-                Button("Edit Appearance") {
-                    dismiss()
-                    viewModel.editingTwin = twin
-                }
-                .buttonStyle(.bordered)
-                Button(role: .destructive) {
+                Button("Delete…", role: .destructive) {
                     dismiss()
                     viewModel.requestUninstall(twin)
-                } label: {
-                    Text("Uninstall…")
                 }
-                .buttonStyle(.bordered)
-                .tint(.red)
             }
+            .glassButton()
             .padding(.horizontal, 22)
             .padding(.vertical, 14)
         }
-        .frame(width: 580, height: 520)
+        .frame(width: 540, height: 500)
+        .background(ThemeBackdrop(phase: 3))
     }
 
     private func infoGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -101,7 +83,7 @@ struct TwinDetailSheet: View {
                 content()
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 11).fill(Color.primary.opacity(0.04)))
+            .glassSurface(radius: 16)
         }
     }
 
@@ -110,7 +92,7 @@ struct TwinDetailSheet: View {
             Text(label)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.secondary)
-                .frame(width: 130, alignment: .leading)
+                .frame(width: 80, alignment: .leading)
             Text(value)
                 .font(.system(size: 11, design: .monospaced))
                 .textSelection(.enabled)

@@ -6,147 +6,75 @@ struct UninstallSheet: View {
     let viewModel: TwinViewModel
     let plan: UninstallPlan
 
-    @State private var includeHostRemnants: Bool = true
-    @State private var isDeleting: Bool = false
+    @State private var isDeleting = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Image(nsImage: viewModel.icon(for: plan.twin))
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: 52, height: 52)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Uninstall “\(plan.twin.displayName)”?")
-                        .font(.system(size: 17, weight: .bold))
-                    Text("This removes the twin app bundle and all isolated sessions, logins, and caches.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            .padding(22)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 14) {
-                // Reassurance Banner for Original App
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "checkmark.shield.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.green)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Original app is completely protected")
-                            .font(.system(size: 12.5, weight: .semibold))
-                        Text("\(plan.twin.originalAppName) (\(plan.twin.originalAppPath)) and all of its accounts & files will NOT be touched.")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color.green.opacity(0.10)))
-
-                // Exact file list
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Files to permanently delete")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(TwinStore.formattedBytes(plan.totalSizeBytes))
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.primary)
-                    }
-
-                    ScrollView {
-                        VStack(spacing: 6) {
-                            ForEach(plan.items) { item in
-                                HStack(alignment: .top, spacing: 10) {
-                                    Image(systemName: item.exists ? "trash" : "minus.circle")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(item.exists ? .red : .secondary)
-                                        .padding(.top, 2)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(item.label)
-                                            .font(.system(size: 12, weight: .medium))
-                                        Text(item.path)
-                                            .font(.system(size: 10.5, design: .monospaced))
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                            .truncationMode(.middle)
-                                    }
-                                    Spacer()
-                                    Text(item.exists ? TwinStore.formattedBytes(item.sizeBytes) : "Missing")
-                                        .font(.system(size: 11, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
-                            }
-
-                            if plan.removesWebKitDataStore {
-                                HStack(spacing: 10) {
-                                    Image(systemName: "globe")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.teal)
-                                    Text("Isolated WebKit cookies, localStorage & IndexedDB store will be cleared.")
-                                        .font(.system(size: 11.5))
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.teal.opacity(0.08)))
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 190)
-                }
-
-                Toggle("Also delete twin-specific ~/Library caches, preferences & saved state", isOn: $includeHostRemnants)
-                    .font(.system(size: 12))
-
-                Text("Symlinked folders (Desktop, Documents, Downloads, Pictures) are safely unlinked first — your personal files inside them are never deleted.")
-                    .font(.system(size: 11))
+        VStack(spacing: 18) {
+            VStack(spacing: 10) {
+                AppIcon(image: viewModel.icon(for: plan.twin), size: 72)
+                    .scaleEffect(isDeleting ? 0.6 : 1)
+                    .opacity(isDeleting ? 0.25 : 1)
+                    .blur(radius: isDeleting ? 6 : 0)
+                    .animation(.smooth(duration: 0.8), value: isDeleting)
+                Text("Delete “\(plan.twin.displayName)”?")
+                    .font(.system(size: 18, weight: .bold))
+                Text("This permanently deletes the twin and signs it out. It cannot be undone.")
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
-            .padding(22)
 
-            Divider()
-
-            HStack {
-                if isDeleting {
-                    ProgressView().controlSize(.small)
-                    Text("Removing twin and all isolated files…")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(plan.items.filter(\.exists)) { item in
+                    HStack {
+                        Text(item.label)
+                        Spacer()
+                        Text(TwinStore.formattedBytes(item.sizeBytes))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .help(item.path)
                 }
-                Spacer()
-                Button("Cancel") {
-                    dismiss()
+                if plan.removesWebKitDataStore {
+                    Text("Website cookies and saved data")
                 }
-                .keyboardShortcut(.cancelAction)
-                .disabled(isDeleting)
+                Divider()
+                HStack {
+                    Text("Total").fontWeight(.semibold)
+                    Spacer()
+                    Text(TwinStore.formattedBytes(plan.totalSizeBytes)).fontWeight(.semibold).monospacedDigit()
+                }
+            }
+            .font(.system(size: 12.5))
+            .padding(16)
+            .glassSurface(radius: 18)
 
+            Label("\(plan.twin.originalAppName) and your own files stay as they are.", systemImage: "checkmark.shield.fill")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 10) {
+                Button { dismiss() } label: { Text("Cancel").frame(maxWidth: .infinity) }
+                    .glassButton()
+                    .keyboardShortcut(.cancelAction)
                 Button(role: .destructive) {
                     isDeleting = true
                     Task {
-                        await viewModel.confirmUninstall(plan: plan, includeHostRemnants: includeHostRemnants)
+                        await viewModel.confirmUninstall(plan: plan)
                         isDeleting = false
                     }
                 } label: {
-                    Text(isDeleting ? "Deleting…" : "Uninstall & Delete All Files")
+                    Text(isDeleting ? "Deleting…" : "Delete").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .glassButton(prominent: true)
                 .tint(.red)
-                .disabled(isDeleting)
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 14)
+            .controlSize(.large)
+            .disabled(isDeleting)
         }
-        .frame(width: 560)
+        .padding(26)
+        .frame(width: 400)
+        .background(ThemeBackdrop(phase: 2))
+        .interactiveDismissDisabled(isDeleting)
     }
 }

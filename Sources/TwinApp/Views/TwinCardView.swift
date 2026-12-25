@@ -4,275 +4,111 @@ import TwinCore
 struct TwinCardView: View {
     let viewModel: TwinViewModel
     let twin: TwinRecord
-    let isRunning: Bool
-    @State private var isHovering: Bool = false
+    @Environment(\.twinTheme) private var theme
+    @State private var isHovering = false
+
+    private var isRunning: Bool { viewModel.runningTwinIDs.contains(twin.id) }
+    private var isLaunching: Bool { viewModel.launchingTwinIDs.contains(twin.id) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack(alignment: .bottomTrailing) {
-                    Image(nsImage: viewModel.icon(for: twin))
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: 58, height: 58)
-                        .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
-
-                    if isRunning {
-                        Circle()
-                            .fill(Color.green)
-                            .frame(width: 13, height: 13)
-                            .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 2))
-                            .offset(x: 2, y: 2)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(twin.displayName)
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .lineLimit(1)
-
-                    Text("Twin of \(twin.originalAppName)")
+        VStack(spacing: 12) {
+            Button {
+                viewModel.launch(twin)
+            } label: {
+                VStack(spacing: 10) {
+                    AppIcon(image: viewModel.icon(for: twin), size: 76)
+                        .shadow(color: .black.opacity(0.22), radius: isHovering ? 12 : 7, y: isHovering ? 8 : 4)
+                        .scaleEffect(isHovering ? 1.06 : 1)
+                        .offset(y: isLaunching ? -8 : 0)
+                        .animation(isLaunching ? .easeOut(duration: 0.32).repeatForever(autoreverses: true) : .spring(duration: 0.3), value: isLaunching)
+                    VStack(spacing: 4) {
+                        Text(twin.displayName)
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(isRunning ? Color.green : twin.tagColor.swiftUIColor)
+                                .frame(width: 7, height: 7)
+                            Text(status)
+                                .contentTransition(.numericText())
+                        }
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
-
-                    HStack(spacing: 5) {
-                        PillBadge(text: twin.label, color: twin.tagColor.swiftUIColor)
-                        PillBadge(text: twin.mode.shortLabel, color: TwinTheme.modeColor(twin.mode))
+                        .animation(.default, value: status)
                     }
-                    .padding(.top, 2)
                 }
-
-                Spacer(minLength: 0)
-
-                Menu {
-                    actionMenuItems
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.secondary)
-                }
-                .menuStyle(.borderlessButton)
-                .frame(width: 24, height: 24)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(isRunning ? "Show" : "Open") \(twin.displayName), \(status)")
 
-            Divider()
-
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 if isRunning {
-                    Button {
-                        viewModel.launch(twin)
-                    } label: {
-                        Label("Focus", systemImage: "macwindow")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.green)
-                    .controlSize(.small)
-
-                    Button {
-                        viewModel.quit(twin)
-                    } label: {
-                        Image(systemName: "stop.fill")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Quit \(twin.displayName)")
+                    action("stop.fill", "Quit") { viewModel.quit(twin) }
                 } else {
-                    Button {
-                        viewModel.launch(twin)
-                    } label: {
-                        Label("Launch", systemImage: "play.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    action("play.fill", "Open") { viewModel.launch(twin) }
                 }
-
-                Button {
-                    viewModel.editingTwin = twin
+                action("paintbrush", "Change name and icon") { viewModel.editingTwin = twin }
+                action("trash", "Delete") { viewModel.requestUninstall(twin) }
+                Menu {
+                    menuItems
                 } label: {
-                    Image(systemName: "paintbrush")
+                    Image(systemName: "ellipsis")
+                        .frame(width: 26, height: 22)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help("Edit Icon & Label")
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .tint(.secondary)
+                .fixedSize()
+                .help("More")
+                .accessibilityLabel("More actions")
+            }
+            .foregroundStyle(.secondary)
+            .opacity(isHovering ? 1 : 0.55)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 20)
+        .padding(.bottom, 12)
+        .glassSurface(radius: 24, tint: isRunning ? theme.accent.opacity(0.14) : nil)
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: isHovering)
+        .onHover { isHovering = $0 }
+        .contextMenu { menuItems }
+    }
 
-                Button(role: .destructive) {
-                    viewModel.requestUninstall(twin)
-                } label: {
-                    Image(systemName: "trash")
-                        .foregroundStyle(.red)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help("Uninstall & Delete All Files")
-            }
+    private var status: String {
+        if isLaunching { return "Opening…" }
+        guard isRunning else { return twin.label }
+        guard let memory = viewModel.memoryByTwin[twin.id], memory > 0 else { return "Running" }
+        return "Running · \(TwinStore.formattedBytes(memory))"
+    }
 
-            HStack {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(isRunning ? Color.green : Color.secondary.opacity(0.45))
-                        .frame(width: 6, height: 6)
-                    Text(isRunning ? "Running" : "Stopped")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(isRunning ? Color.green : Color.secondary)
-                }
-                Spacer()
-                Text(TwinStore.formattedBytes(twin.cachedDiskSizeBytes ?? 0))
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(.tertiary)
-            }
+    private func action(_ symbol: String, _ title: String, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Image(systemName: symbol)
+                .font(.system(size: 12))
+                .frame(width: 26, height: 22)
+                .contentShape(Rectangle())
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: TwinTheme.cardRadius)
-                .fill(Color(nsColor: .controlBackgroundColor))
-                .shadow(color: .black.opacity(isHovering ? 0.12 : 0.05), radius: isHovering ? 12 : 6, y: isHovering ? 5 : 2)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: TwinTheme.cardRadius)
-                .strokeBorder(isRunning ? Color.green.opacity(0.45) : Color.primary.opacity(isHovering ? 0.16 : 0.08), lineWidth: isRunning ? 1.5 : 1)
-        )
-        .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
-                isHovering = hovering
-            }
-        }
-        .onTapGesture(count: 2) {
-            viewModel.launch(twin)
-        }
-        .contextMenu { actionMenuItems }
+        .buttonStyle(.borderless)
+        .help(title)
+        .accessibilityLabel("\(title) \(twin.displayName)")
     }
 
     @ViewBuilder
-    private var actionMenuItems: some View {
-        Button {
-            viewModel.launch(twin)
-        } label: {
-            Label(isRunning ? "Focus Window" : "Launch Twin", systemImage: "play.fill")
-        }
+    private var menuItems: some View {
+        Button(isRunning ? "Show" : "Open", systemImage: "play.fill") { viewModel.launch(twin) }
         if isRunning {
-            Button {
-                viewModel.quit(twin)
-            } label: {
-                Label("Quit Twin", systemImage: "stop.circle")
-            }
+            Button("Quit", systemImage: "stop.circle") { viewModel.quit(twin) }
+            Button("Force Quit", systemImage: "xmark.octagon") { viewModel.quit(twin, force: true) }
         }
         Divider()
-        Button {
-            viewModel.editingTwin = twin
-        } label: {
-            Label("Edit Icon & Name…", systemImage: "paintbrush")
-        }
-        Button {
-            viewModel.inspectingTwin = twin
-        } label: {
-            Label("Inspect Isolation Info", systemImage: "info.circle")
-        }
-        Button {
-            viewModel.revealAppInFinder(twin)
-        } label: {
-            Label("Reveal App in Finder", systemImage: "folder")
-        }
-        Button {
-            viewModel.openDataFolder(twin)
-        } label: {
-            Label("Open Isolated Data Folder", systemImage: "externaldrive")
-        }
+        Button("Change Name & Icon…", systemImage: "paintbrush") { viewModel.editingTwin = twin }
+        Button("Details…", systemImage: "info.circle") { viewModel.inspectingTwin = twin }
+        Button("Show in Finder", systemImage: "folder") { viewModel.revealAppInFinder(twin) }
         Divider()
-        Button {
-            viewModel.resetData(twin)
-        } label: {
-            Label("Reset Data (Fresh Sign-In)", systemImage: "arrow.counterclockwise")
-        }
-        Button(role: .destructive) {
-            viewModel.requestUninstall(twin)
-        } label: {
-            Label("Uninstall & Delete All Files…", systemImage: "trash")
-        }
-    }
-}
-
-struct TwinListRowView: View {
-    let viewModel: TwinViewModel
-    let twin: TwinRecord
-    let isRunning: Bool
-
-    var body: some View {
-        HStack(spacing: 14) {
-            ZStack(alignment: .bottomTrailing) {
-                Image(nsImage: viewModel.icon(for: twin))
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: 40, height: 40)
-                if isRunning {
-                    Circle()
-                        .fill(.green)
-                        .frame(width: 10, height: 10)
-                        .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(twin.displayName)
-                    .font(.system(size: 13.5, weight: .semibold))
-                Text("\(twin.originalAppName) · \(twin.twinBundleIdentifier)")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-
-            Spacer()
-
-            PillBadge(text: twin.label, color: twin.tagColor.swiftUIColor)
-            PillBadge(text: twin.mode.shortLabel, color: TwinTheme.modeColor(twin.mode))
-
-            Text(TwinStore.formattedBytes(twin.cachedDiskSizeBytes ?? 0))
-                .font(.system(size: 11.5, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 72, alignment: .trailing)
-
-            Button(isRunning ? "Focus" : "Launch") {
-                viewModel.launch(twin)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(isRunning ? .green : .accentColor)
-            .controlSize(.small)
-
-            if isRunning {
-                Button {
-                    viewModel.quit(twin)
-                } label: {
-                    Image(systemName: "stop.fill")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-
-            Button {
-                viewModel.editingTwin = twin
-            } label: {
-                Image(systemName: "paintbrush")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-
-            Button(role: .destructive) {
-                viewModel.requestUninstall(twin)
-            } label: {
-                Image(systemName: "trash")
-                    .foregroundStyle(.red)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        Button("Erase Data…", systemImage: "arrow.counterclockwise") { viewModel.resettingTwin = twin }
+        Button("Delete…", systemImage: "trash", role: .destructive) { viewModel.requestUninstall(twin) }
     }
 }

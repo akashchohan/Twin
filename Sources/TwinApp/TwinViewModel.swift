@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 
 enum SidebarDestination: Hashable {
     case allTwins
-    case running
     case browseApps
     case tag(String)
     case storage
@@ -28,18 +27,20 @@ enum AppsFilter: String, CaseIterable, Identifiable {
 final class TwinViewModel {
     let manager: TwinManager
     let scanner: AppScanner
+    let links: LinkRouter
 
     var twins: [TwinRecord] = []
     var installedApps: [InstalledAppInfo] = []
     var runningTwinIDs: Set<UUID> = []
-    var twinIcons: [UUID: NSImage] = [:]
-    var appIcons: [String: NSImage] = [:]
+    /// Live memory per running twin, helper processes included.
+    var memoryByTwin: [UUID: Int64] = [:]
+    var launchingTwinIDs: Set<UUID> = []
+    var keychainHealth: KeychainHealth
     var settings: TwinSettings
 
     var selection: SidebarDestination? = .allTwins
     var searchText: String = ""
     var appsFilter: AppsFilter = .all
-    var useGridView: Bool = true
     var isScanningApps: Bool = false
 
     // Modal state
@@ -49,32 +50,80 @@ final class TwinViewModel {
     var editingTwin: TwinRecord?
     var uninstallPlan: UninstallPlan?
     var inspectingTwin: TwinRecord?
+    var resettingTwin: TwinRecord?
     var orphanItems: [CleanupItem] = []
+    var isShowingWelcome: Bool = false
 
     // Feedback
     var statusToast: String?
     var errorMessage: String?
 
-    private var workspaceObservers: [NSObjectProtocol] = []
+    // Icons are kept small and dropped under memory pressure. They are not observed state, because
+    // filling the cache while a view draws would otherwise make every view draw again.
+    @ObservationIgnored private let twinIcons = NSCache<NSUUID, NSImage>()
+    @ObservationIgnored private let appIcons = NSCache<NSString, NSImage>()
+    @ObservationIgnored private var lastActive: [UUID: Date] = [:]
+    @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
 
     init() {
-        let mgr = TwinManager()
+        // TWIN_DEV_HOME runs the app against a throwaway home folder, for development and screenshots.
+        let devHome = ProcessInfo.processInfo.environment["TWIN_DEV_HOME"]
+        let paths = devHome.map { TwinPaths(userHomeURL: URL(fileURLWithPath: $0, isDirectory: true)) } ?? .standard
+        let mgr = TwinManager(paths: paths)
         self.manager = mgr
         self.scanner = AppScanner()
-        self.settings = mgr.store.loadSettings()
+        self.links = LinkRouter(paths: paths)
+        let loaded = mgr.store.loadSettings()
+        self.settings = loaded
         self.twins = mgr.store.loadTwins()
+        self.keychainHealth = KeychainHealth.check(paths: paths)
+        self.isShowingWelcome = !loaded.hasFinishedWelcome
+        appIcons.countLimit = 300
+        if devHome != nil { openDevSection(ProcessInfo.processInfo.environment["TWIN_DEV_SECTION"] ?? "") }
         refreshRunningState()
-        loadCachedIcons()
         startWorkspaceMonitoring()
         Task {
+            await links.releaseAll(twins: twins)
             let upgraded = await Task.detached(priority: .utility) { [mgr] in
                 mgr.upgradeExistingTwinLaunchersIfNeeded()
             }.value
             if upgraded > 0 {
-                showToast("Updated \(upgraded) twin\(upgraded == 1 ? "" : "s") with isolated Keychain support")
+                showToast("Updated \(upgraded) twin\(upgraded == 1 ? "" : "s") to this version")
             }
             await scanApps()
         }
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                self?.quitIdleTwins()
+            }
+        }
+    }
+
+    /// Opens a given screen at launch, so screenshots can be taken without clicking around.
+    private func openDevSection(_ name: String) {
+        switch name {
+        case "apps": selection = .browseApps
+        case "storage": selection = .storage
+        case "settings": selection = .settings
+        case "create":
+            createSheetApp = scanner.inspectApp(at: URL(fileURLWithPath: "/Applications/GitHub Desktop.app"))
+            isShowingCreateSheet = createSheetApp != nil
+        case "web": openCreateCustomWebTwin()
+        case "edit": editingTwin = twins.first
+        case "details": inspectingTwin = twins.first
+        case "delete": if let twin = twins.first { requestUninstall(twin) }
+        default: break
+        }
+    }
+
+    var theme: TwinTheme { TwinTheme.named(settings.themeID) }
+
+    var totalMemoryBytes: Int64 { memoryByTwin.values.reduce(0, +) }
+
+    var runningTwins: [TwinRecord] {
+        twins.filter { runningTwinIDs.contains($0.id) }
+            .sorted { (memoryByTwin[$0.id] ?? 0) > (memoryByTwin[$1.id] ?? 0) }
     }
 
     var availableTags: [String] {
@@ -95,15 +144,10 @@ final class TwinViewModel {
 
     var filteredTwins: [TwinRecord] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return twins.filter { twin in
-            switch selection {
-            case .running:
-                if !runningTwinIDs.contains(twin.id) { return false }
-            case .tag(let tag):
-                if twin.label != tag { return false }
-            default:
-                break
-            }
+        // Running twins come first; otherwise the newest-first order is kept.
+        let ordered = twins.filter { runningTwinIDs.contains($0.id) } + twins.filter { !runningTwinIDs.contains($0.id) }
+        return ordered.filter { twin in
+            if case .tag(let tag) = selection, twin.label != tag { return false }
             if query.isEmpty { return true }
             return twin.displayName.lowercased().contains(query)
                 || twin.originalAppName.lowercased().contains(query)
@@ -153,27 +197,27 @@ final class TwinViewModel {
     }
 
     func icon(for twin: TwinRecord) -> NSImage {
-        if let cached = twinIcons[twin.id] { return cached }
-        let cacheURL = manager.store.iconCacheURL(for: twin.id)
-        if let disk = NSImage(contentsOf: cacheURL) {
-            twinIcons[twin.id] = disk
-            return disk
+        let key = twin.id as NSUUID
+        if let cached = twinIcons.object(forKey: key) { return cached }
+        let image: NSImage
+        if let saved = IconRenderer.shared.thumbnail(ofImageAt: manager.store.iconCacheURL(for: twin.id), pixels: 192) {
+            image = saved
+        } else if FileManager.default.fileExists(atPath: twin.twinAppPath) {
+            image = IconRenderer.shared.thumbnail(forAppPath: twin.twinAppPath, pixels: 192)
+        } else {
+            let fallback = IconRenderer.shared.defaultWebAppIcon(name: twin.displayName, color: twin.tagColor)
+            image = IconRenderer.shared.render(baseIcon: fallback, config: twin.iconConfig, size: 192)
         }
-        if FileManager.default.fileExists(atPath: twin.twinAppPath) {
-            let ws = NSWorkspace.shared.icon(forFile: twin.twinAppPath)
-            twinIcons[twin.id] = ws
-            return ws
-        }
-        let fallback = IconRenderer.shared.defaultWebAppIcon(name: twin.displayName, color: twin.tagColor)
-        return IconRenderer.shared.render(baseIcon: fallback, config: twin.iconConfig, size: 256)
+        twinIcons.setObject(image, forKey: key)
+        return image
     }
 
     func icon(for app: InstalledAppInfo) -> NSImage {
-        if let cached = appIcons[app.appPath] { return cached }
-        let icon = IconRenderer.shared.sourceIcon(forAppPath: app.appPath)
-        icon.size = NSSize(width: 128, height: 128)
-        appIcons[app.appPath] = icon
-        return icon
+        let key = app.appPath as NSString
+        if let cached = appIcons.object(forKey: key) { return cached }
+        let image = IconRenderer.shared.thumbnail(forAppPath: app.appPath, pixels: 96)
+        appIcons.setObject(image, forKey: key)
+        return image
     }
 
     func scanApps() async {
@@ -190,7 +234,6 @@ final class TwinViewModel {
     func reloadTwins() {
         twins = manager.store.loadTwins()
         refreshRunningState()
-        loadCachedIcons()
     }
 
     func refreshDiskSizes() async {
@@ -218,7 +261,79 @@ final class TwinViewModel {
                 ids.insert(twin.id)
             }
         }
+        guard ids != runningTwinIDs else { return }
+        for id in ids.subtracting(runningTwinIDs) { lastActive[id] = Date() }
         runningTwinIDs = ids
+        memoryByTwin = memoryByTwin.filter { ids.contains($0.key) }
+    }
+
+    /// Samples memory off the main thread. Views call this only while they are on screen.
+    func refreshMemory() async {
+        var rootByTwin: [UUID: pid_t] = [:]
+        for twin in twins where runningTwinIDs.contains(twin.id) {
+            rootByTwin[twin.id] = manager.runningApplication(for: twin)?.processIdentifier
+        }
+        let roots = rootByTwin
+        let totals = await Task.detached(priority: .utility) {
+            ProcessMemory.footprints(of: Set(roots.values))
+        }.value
+        let updated = roots.compactMapValues { totals[$0] }
+        if updated != memoryByTwin { memoryByTwin = updated }
+    }
+
+    func pollMemory() async {
+        while !Task.isCancelled {
+            if NSApp.windows.contains(where: { $0.isVisible && $0.occlusionState.contains(.visible) }) {
+                await refreshMemory()
+            }
+            try? await Task.sleep(for: .seconds(4))
+        }
+    }
+
+    /// Quits twins left in the background for longer than the chosen time. Off unless the user turns it on.
+    private func quitIdleTwins() {
+        guard settings.sleepAfterMinutes > 0 else { return }
+        let cutoff = Date().addingTimeInterval(-Double(settings.sleepAfterMinutes) * 60)
+        for twin in runningTwins {
+            guard let app = manager.runningApplication(for: twin) else { continue }
+            if app.isActive {
+                lastActive[twin.id] = Date()
+            } else if let seen = lastActive[twin.id], seen < cutoff {
+                manager.quitTwin(twin)
+            }
+        }
+    }
+
+    func quitAll() {
+        let running = runningTwins
+        running.forEach { manager.quitTwin($0) }
+        showToast("Asked \(running.count) twin\(running.count == 1 ? "" : "s") to quit")
+    }
+
+    func checkKeychain() {
+        keychainHealth = KeychainHealth.check(paths: manager.paths)
+    }
+
+    func repairKeychain() {
+        let fixed = keychainHealth.repair(paths: manager.paths)
+        checkKeychain()
+        if fixed {
+            showToast("Keychain list repaired")
+        } else {
+            errorMessage = "The keychain list could not be changed. Open Keychain Access and remove the entry shown there."
+        }
+    }
+
+    func finishWelcome() {
+        settings.hasFinishedWelcome = true
+        saveSettings()
+        isShowingWelcome = false
+    }
+
+    func openAppManagementSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func openCreateTwin(for app: InstalledAppInfo) {
@@ -243,6 +358,10 @@ final class TwinViewModel {
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if let info = scanner.inspectApp(at: url) {
+            guard AppScanner.canTwin(bundleIdentifier: info.bundleIdentifier) else {
+                errorMessage = "\(info.name) is made by Apple and only runs as the original, so it cannot have a twin."
+                return
+            }
             openCreateTwin(for: info)
         } else {
             errorMessage = "That file does not appear to be a valid macOS application bundle."
@@ -266,25 +385,40 @@ final class TwinViewModel {
         let updated = try await Task.detached(priority: .userInitiated) {
             try mgr.updateAppearance(for: twin, newDisplayName: name, newLabel: label, newTagColor: tagColor, newIconConfig: iconConfig)
         }.value
-        twinIcons.removeValue(forKey: updated.id)
+        twinIcons.removeObject(forKey: updated.id as NSUUID)
         reloadTwins()
         showToast("Updated “\(updated.displayName)”")
     }
 
     func launch(_ twin: TwinRecord) {
-        do {
-            try manager.launchTwin(twin)
+        guard launchingTwinIDs.insert(twin.id).inserted else { return }
+        Task {
+            do {
+                let wasRunning = runningTwinIDs.contains(twin.id)
+                try await manager.launchTwin(twin)
+                if !wasRunning {
+                    // An app that rejects being copied opens and closes straight away. Say so.
+                    try? await Task.sleep(for: .seconds(2.5))
+                    if manager.runningApplication(for: twin) == nil {
+                        throw TwinManagerError.didNotOpen(twin.displayName)
+                    }
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            launchingTwinIDs.remove(twin.id)
             refreshRunningState()
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
     func quit(_ twin: TwinRecord, force: Bool = false) {
         manager.quitTwin(twin, force: force)
+        guard !force else { return }
         Task {
-            try? await Task.sleep(nanoseconds: 400_000_000)
-            refreshRunningState()
+            try? await Task.sleep(for: .seconds(5))
+            if manager.runningApplication(for: twin) != nil {
+                showToast("“\(twin.displayName)” is still open. It may be waiting for an answer.")
+            }
         }
     }
 
@@ -318,25 +452,33 @@ final class TwinViewModel {
     }
 
     func requestUninstall(_ twin: TwinRecord) {
-        let plan = manager.buildUninstallPlan(for: twin)
-        uninstallPlan = plan
+        let mgr = manager
+        Task {
+            // Measuring a large data folder can take a moment, so keep it off the main thread.
+            uninstallPlan = await Task.detached(priority: .userInitiated) { mgr.buildUninstallPlan(for: twin) }.value
+        }
     }
 
-    func confirmUninstall(plan: UninstallPlan, includeHostRemnants: Bool) async {
+    func confirmUninstall(plan: UninstallPlan) async {
         do {
-            try await manager.uninstallTwin(plan.twin, includeHostRemnants: includeHostRemnants)
-            twinIcons.removeValue(forKey: plan.twin.id)
+            await links.releaseAll(twins: twins)
+            try await manager.uninstallTwin(plan.twin)
+            twinIcons.removeObject(forKey: plan.twin.id as NSUUID)
             if inspectingTwin?.id == plan.twin.id { inspectingTwin = nil }
             reloadTwins()
             uninstallPlan = nil
-            showToast("Uninstalled “\(plan.twin.displayName)” and removed all its files")
+            showToast("Deleted “\(plan.twin.displayName)” and all its files")
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     func scanOrphans() {
-        orphanItems = manager.store.findOrphans(knownTwins: twins)
+        let store = manager.store
+        let known = twins
+        Task {
+            orphanItems = await Task.detached(priority: .utility) { store.findOrphans(knownTwins: known) }.value
+        }
     }
 
     func cleanupOrphans() {
@@ -359,15 +501,6 @@ final class TwinViewModel {
         return URL(fileURLWithPath: custom, isDirectory: true)
     }
 
-    private func loadCachedIcons() {
-        for twin in twins {
-            let url = manager.store.iconCacheURL(for: twin.id)
-            if let img = NSImage(contentsOf: url) {
-                twinIcons[twin.id] = img
-            }
-        }
-    }
-
     private func showToast(_ message: String) {
         statusToast = message
         Task {
@@ -386,6 +519,23 @@ final class TwinViewModel {
         let termObs = center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refreshRunningState() }
         }
-        workspaceObservers = [launchObs, termObs]
+        let activeObs = center.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            Task { @MainActor in
+                guard let self, let pid else { return }
+                for twin in self.runningTwins where self.manager.runningApplication(for: twin)?.processIdentifier == pid {
+                    self.lastActive[twin.id] = Date()
+                }
+            }
+        }
+        let linkObs = center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            let bundleIdentifier = app?.bundleIdentifier
+            Task { @MainActor in
+                guard let self else { return }
+                await self.links.appActivated(bundleIdentifier: bundleIdentifier, twins: self.twins)
+            }
+        }
+        workspaceObservers = [launchObs, termObs, activeObs, linkObs]
     }
 }

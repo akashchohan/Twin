@@ -23,16 +23,7 @@ struct CreateTwinSheet: View {
     @State private var creationProgress: Double = 0
     @State private var creationStatus: String = ""
     @State private var localError: String?
-
-    private var baseIcon: NSImage {
-        if let app = sourceApp {
-            return viewModel.icon(for: app)
-        }
-        return IconRenderer.shared.defaultWebAppIcon(
-            name: customWebName.isEmpty ? "Web" : customWebName,
-            color: selectedTag.color
-        )
-    }
+    @State private var baseIcon = NSImage(size: NSSize(width: 1, height: 1))
 
     private var availableModes: [TwinMode] {
         sourceApp == nil ? [.webTwin] : TwinMode.allCases
@@ -40,264 +31,226 @@ struct CreateTwinSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(sourceApp != nil ? "Create Twin of \(sourceApp!.name)" : "New Web Twin")
-                        .font(.system(size: 18, weight: .bold))
-                    Text(sourceApp != nil ? "Choose its icon style, label, and isolation mode." : "Create an isolated standalone app for any website or account.")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                }
+                Text(sourceApp.map { "New Twin of \($0.name)" } ?? "New Web Twin")
+                    .font(.system(size: 17, weight: .bold))
                 Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 19))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
-                .disabled(isCreating)
+                SheetCloseButton { dismiss() }
+                    .disabled(isCreating)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 20)
-            .padding(.bottom, 14)
-
-            Divider()
+            .padding(.horizontal, 22)
+            .padding(.vertical, 16)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Icon Studio right at start!
                     IconStudioView(
                         baseIcon: baseIcon,
                         config: $iconConfig,
-                        originalLabel: sourceApp?.name ?? "Web",
-                        twinLabel: displayName.isEmpty ? "Twin" : displayName
+                        originalLabel: sourceApp?.name ?? (customWebName.isEmpty ? "Website" : customWebName),
+                        twinLabel: displayName,
+                        progress: isCreating ? creationProgress : nil
                     )
-
-                    Divider()
-
-                    // Identity Section
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Identity & Label")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-
-                        HStack(spacing: 14) {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("Twin Name")
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                TextField("e.g. Claude Work", text: $displayName)
-                                    .textFieldStyle(.roundedBorder)
-                            }
-                            if sourceApp == nil {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text("App Label")
-                                        .font(.system(size: 11.5, weight: .medium))
-                                        .foregroundStyle(.secondary)
-                                    TextField("e.g. WhatsApp", text: $customWebName)
-                                        .textFieldStyle(.roundedBorder)
-                                }
-                                .frame(maxWidth: 160)
-                            }
+                    if sourceApp == nil { websiteFields }
+                    identityFields
+                    if sourceApp != nil {
+                        DisclosureGroup(isExpanded: $showAdvanced) {
+                            advancedFields.padding(.top, 12)
+                        } label: {
+                            Text("More options")
+                                .font(.system(size: 13, weight: .medium))
+                                .contentShape(Rectangle())
+                                .onTapGesture { withAnimation(.smooth(duration: 0.25)) { showAdvanced.toggle() } }
                         }
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Account Tag")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            HStack(spacing: 7) {
-                                ForEach(TwinTag.defaults) { tag in
-                                    let active = selectedTag.name == tag.name && customTagName == tag.name
-                                    Button {
-                                        selectedTag = tag
-                                        customTagName = tag.name
-                                        if let app = sourceApp {
-                                            displayName = "\(app.name) \(tag.name)"
-                                        }
-                                    } label: {
-                                        HStack(spacing: 5) {
-                                            Circle()
-                                                .fill(tag.color.swiftUIColor)
-                                                .frame(width: 8, height: 8)
-                                            Text(tag.name)
-                                                .font(.system(size: 11.5, weight: .medium))
-                                        }
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(
-                                            Capsule()
-                                                .fill(active ? tag.color.swiftUIColor.opacity(0.18) : Color.primary.opacity(0.06))
-                                        )
-                                        .overlay(
-                                            Capsule()
-                                                .strokeBorder(active ? tag.color.swiftUIColor : Color.clear, lineWidth: 1.5)
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                TextField("Custom", text: $customTagName)
-                                    .textFieldStyle(.roundedBorder)
-                                    .frame(width: 96)
-                            }
-                        }
-                    }
-
-                    Divider()
-
-                    // Isolation Mode Selector
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("Isolation Mode")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            if let app = sourceApp {
-                                PillBadge(text: app.engine.label, color: app.isMacAppStore ? .orange : .secondary)
-                            }
-                        }
-
-                        if let app = sourceApp, app.isMacAppStore {
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: "info.circle.fill")
-                                    .foregroundStyle(.orange)
-                                    .font(.system(size: 14))
-                                Text("Mac App Store app detected. App Store apps enforce receipts & sandbox containers that may break if re-signed. **Web Twin** is recommended for reliable separate logins (like a second WhatsApp account).")
-                                    .font(.system(size: 11.5))
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .padding(11)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.10)))
-                        }
-
-                        HStack(spacing: 10) {
-                            ForEach(availableModes) { mode in
-                                modeCard(mode)
-                            }
-                        }
-
-                        if selectedMode == .webTwin {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Web URL")
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                TextField("https://web.whatsapp.com", text: $webURL)
-                                    .textFieldStyle(.roundedBorder)
-
-                                if sourceApp == nil {
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 6) {
-                                            ForEach(WebAppPreset.builtIn.prefix(8)) { preset in
-                                                Button {
-                                                    webURL = preset.urlString
-                                                    customWebName = preset.displayName
-                                                    if displayName.isEmpty || displayName.hasSuffix("Twin") {
-                                                        displayName = "\(preset.displayName) \(customTagName)"
-                                                    }
-                                                } label: {
-                                                    Label(preset.displayName, systemImage: preset.sfSymbol)
-                                                        .font(.system(size: 11, weight: .medium))
-                                                        .padding(.horizontal, 8)
-                                                        .padding(.vertical, 4)
-                                                        .background(Capsule().fill(Color.primary.opacity(0.06)))
-                                                }
-                                                .buttonStyle(.plain)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.top, 4)
-                        }
-                    }
-
-                    // Collapsible Advanced Isolation Options
-                    if selectedMode != .webTwin {
-                        DisclosureGroup("Advanced Isolation Options", isExpanded: $showAdvanced) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Toggle("Isolate HOME & ~/Library (separate sessions, caches & prefs)", isOn: $isolation.isolateHomeDirectory)
-                                Toggle("Share Desktop, Documents & Downloads via safe symlinks", isOn: $isolation.symlinkUserFolders)
-                                Toggle("Strip URL schemes so links keep opening the original app", isOn: $isolation.stripURLSchemes)
-                                Toggle("Disable Sparkle auto-updater on twin copy", isOn: $isolation.disableAutoUpdater)
-                                Toggle("Use isolated mock Keychain for Electron/Chromium (prevents Keychain clash)", isOn: $isolation.useMockKeychain)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Extra launch arguments (optional)")
-                                        .font(.system(size: 11.5))
-                                        .foregroundStyle(.secondary)
-                                    TextField("--disable-gpu", text: $customArgsText)
-                                        .textFieldStyle(.roundedBorder)
-                                }
-                            }
-                            .font(.system(size: 12))
-                            .padding(.top, 8)
-                        }
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    }
-
-                    if let localError {
-                        HStack(spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.red)
-                            Text(localError)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.red)
-                        }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.red.opacity(0.10)))
+                    } else {
+                        labeled("Badge") { BadgeEditor(config: $iconConfig) }
                     }
                 }
-                .padding(24)
-            }
-
-            Divider()
-
-            // Footer Bar
-            HStack(spacing: 14) {
-                if isCreating {
-                    ProgressView(value: creationProgress)
-                        .frame(width: 170)
-                    Text(creationStatus)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else {
-                    Image(systemName: "checkmark.shield.fill")
-                        .foregroundStyle(.green)
-                    Text(sourceApp != nil ? "Original app will not be modified." : "Stored cleanly in ~/Applications/Twin Apps")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Button("Cancel") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 20)
                 .disabled(isCreating)
-
-                Button {
-                    submit()
-                } label: {
-                    Text(isCreating ? "Creating…" : "Create Twin")
-                        .frame(minWidth: 100)
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(isCreating || !canSubmit)
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
+            .scrollContentBackground(.hidden)
+
+            footer
         }
-        .frame(width: 680, height: 740)
-        .onAppear {
-            configureInitialState()
+        .frame(width: 580, height: 620)
+        .background(ThemeBackdrop(phase: 1))
+        .interactiveDismissDisabled(isCreating)
+        .onAppear { configureInitialState() }
+        .onChange(of: customWebName) { updateBaseIcon() }
+        .onChange(of: selectedTag) { if sourceApp == nil { updateBaseIcon() } }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 12) {
+            if let localError {
+                Label(localError, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                if needsPermission {
+                    Button("Open Settings") { viewModel.openAppManagementSettings() }
+                        .glassButton()
+                }
+            } else if isCreating {
+                Text(creationStatus)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
+                    .animation(.default, value: creationStatus)
+            } else {
+                Text(sourceApp.map { "\($0.name) itself is not changed." } ?? "Kept separate from your browser.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button { submit() } label: {
+                Text(isCreating ? "Creating…" : "Create Twin").frame(minWidth: 96)
+            }
+            .glassButton(prominent: true)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
+            .disabled(isCreating || !canSubmit)
         }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 14)
+    }
+
+    private var identityFields: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            labeled("Name") {
+                TextField("Name", text: $displayName, prompt: Text("Claude Work"))
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+            }
+            labeled("Tag") {
+                HStack(spacing: 6) {
+                    ForEach(TwinTag.defaults) { tagButton($0) }
+                    TextField("Tag", text: $customTagName, prompt: Text("Custom"))
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                }
+            }
+        }
+    }
+
+    private var websiteFields: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(WebAppPreset.builtIn) { preset in
+                        Button {
+                            webURL = preset.urlString
+                            customWebName = preset.displayName
+                            displayName = "\(preset.displayName) \(customTagName)"
+                        } label: {
+                            Label(preset.displayName, systemImage: preset.sfSymbol)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .insetSurface(radius: 14, tint: webURL == preset.urlString ? viewModel.theme.accent : .primary, opacity: webURL == preset.urlString ? 0.22 : 0.06)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            addressField
+        }
+    }
+
+    private var addressField: some View {
+        labeled("Address") {
+            TextField("Address", text: $webURL, prompt: Text("https://example.com"))
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+        }
+    }
+
+    private var advancedFields: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            labeled("Type of twin") {
+                VStack(spacing: 6) {
+                    ForEach(availableModes) { modeRow($0) }
+                }
+            }
+            if sourceApp?.isMacAppStore == true && selectedMode == .nativeClone {
+                Label("This app is from the App Store. A copy may refuse to open, so the web version is safer.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if selectedMode == .webTwin {
+                addressField
+            }
+            labeled("Badge") { BadgeEditor(config: $iconConfig) }
+            if selectedMode != .webTwin {
+                labeled("Separation") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Keep settings and sign-ins separate", isOn: $isolation.isolateHomeDirectory)
+                        Toggle("Share Desktop, Documents and Downloads", isOn: $isolation.symlinkUserFolders)
+                        if selectedMode == .nativeClone {
+                            Toggle("Bring browser sign-ins back to this twin", isOn: Binding(
+                                get: { !isolation.stripURLSchemes }, set: { isolation.stripURLSchemes = !$0 }
+                            ))
+                            Toggle("Turn off automatic updates in the twin", isOn: $isolation.disableAutoUpdater)
+                        }
+                        if sourceApp?.engine == .electron || sourceApp?.engine == .chromium {
+                            Toggle("Avoid the keychain", isOn: $isolation.useMockKeychain)
+                        }
+                    }
+                }
+                labeled("Launch arguments") {
+                    TextField("Launch arguments", text: $customArgsText, prompt: Text("Optional"))
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                }
+            }
+        }
+        .font(.system(size: 12.5))
+    }
+
+    private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+            content()
+        }
+    }
+
+    private func tagButton(_ tag: TwinTag) -> some View {
+        let isActive = customTagName == tag.name
+        return Button {
+            // Follow the tag only while the name is still the suggested one.
+            if let app = sourceApp, displayName == "\(app.name) \(customTagName)" {
+                displayName = "\(app.name) \(tag.name)"
+            } else if sourceApp == nil, displayName == "\(customWebName) \(customTagName)" {
+                displayName = "\(customWebName) \(tag.name)"
+            }
+            selectedTag = tag
+            customTagName = tag.name
+        } label: {
+            HStack(spacing: 5) {
+                Circle().fill(tag.color.swiftUIColor).frame(width: 8, height: 8)
+                Text(tag.name)
+            }
+            .font(.system(size: 11.5, weight: .medium))
+            .fixedSize()
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .insetSurface(radius: 14, tint: isActive ? tag.color.swiftUIColor : .primary, opacity: isActive ? 0.24 : 0.06)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    private var needsPermission: Bool {
+        localError == TwinManagerError.needsAppManagement.localizedDescription
+    }
+
+    private func updateBaseIcon() {
+        baseIcon = sourceApp.map { IconRenderer.shared.thumbnail(forAppPath: $0.appPath, pixels: 512) }
+            ?? IconRenderer.shared.webIcon(name: customWebName.isEmpty ? "Web" : customWebName, color: selectedTag.color)
     }
 
     private var canSubmit: Bool {
@@ -306,41 +259,32 @@ struct CreateTwinSheet: View {
         return true
     }
 
-    private func modeCard(_ mode: TwinMode) -> some View {
+    private func modeRow(_ mode: TwinMode) -> some View {
         let isSelected = selectedMode == mode
-        let isRecommended = sourceApp?.recommendedMode == mode
         return Button {
-            selectedMode = mode
+            withAnimation(.smooth(duration: 0.2)) { selectedMode = mode }
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(mode.displayName)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(isSelected ? TwinTheme.modeColor(mode) : .primary)
-                    Spacer()
-                    if isRecommended {
-                        PillBadge(text: "Best", color: TwinTheme.modeColor(mode))
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(mode.plainName).font(.system(size: 13, weight: .medium))
+                        if sourceApp?.recommendedMode == mode { PillBadge(text: "Recommended", color: viewModel.theme.accent) }
                     }
+                    Text(mode.plainSummary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(mode.summary)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(3)
                 Spacer(minLength: 0)
             }
-            .padding(11)
-            .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 11)
-                    .fill(isSelected ? TwinTheme.modeColor(mode).opacity(0.11) : Color.primary.opacity(0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 11)
-                    .strokeBorder(isSelected ? TwinTheme.modeColor(mode) : Color.primary.opacity(0.09), lineWidth: isSelected ? 1.8 : 1)
-            )
+            .padding(10)
+            .insetSurface(radius: 12, opacity: isSelected ? 0.09 : 0.04)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func configureInitialState() {
@@ -366,6 +310,7 @@ struct CreateTwinSheet: View {
             customWebName = startsInCustomWebMode ? "WhatsApp" : ""
             displayName = startsInCustomWebMode ? "WhatsApp Work" : "Web Twin"
         }
+        updateBaseIcon()
     }
 
     private func submit() {

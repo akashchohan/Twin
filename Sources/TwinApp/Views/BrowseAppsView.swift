@@ -2,118 +2,98 @@ import SwiftUI
 import TwinCore
 
 struct BrowseAppsView: View {
-    let viewModel: TwinViewModel
+    @Bindable var viewModel: TwinViewModel
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 270, maximum: 350), spacing: 14)
-    ]
+    private let columns = [GridItem(.adaptive(minimum: 250, maximum: 360), spacing: 4)]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 10) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(AppsFilter.allCases) { filter in
-                                let active = viewModel.appsFilter == filter
-                                Button {
-                                    viewModel.appsFilter = filter
-                                } label: {
-                                    Text(filter.rawValue)
-                                        .font(.system(size: 12, weight: active ? .semibold : .medium))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(Capsule().fill(active ? Color.accentColor : Color.primary.opacity(0.07)))
-                                        .foregroundStyle(active ? Color.white : Color.primary)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    Spacer()
-                    Button {
-                        viewModel.pickAppFromFinder()
-                    } label: {
-                        Label("Pick .app…", systemImage: "folder.badge.plus")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    Button {
-                        viewModel.openCreateCustomWebTwin()
-                    } label: {
-                        Label("Custom Web Twin", systemImage: "globe")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+            VStack(alignment: .leading, spacing: 16) {
+                Picker("Show", selection: $viewModel.appsFilter) {
+                    ForEach(AppsFilter.allCases) { Text($0.rawValue).tag($0) }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
 
-                if viewModel.isScanningApps {
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small)
-                        Text("Scanning installed applications…")
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 40)
-                    .frame(maxWidth: .infinity)
+                if viewModel.isScanningApps && viewModel.installedApps.isEmpty {
+                    ProgressView("Looking for apps…")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 80)
+                } else if viewModel.filteredApps.isEmpty {
+                    ContentUnavailableView.search(text: viewModel.searchText)
+                        .padding(.top, 60)
                 } else {
-                    Text("\(viewModel.filteredApps.count) app\(viewModel.filteredApps.count == 1 ? "" : "s") found")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-
-                    LazyVGrid(columns: columns, spacing: 14) {
+                    // One sheet of glass for the whole list: hundreds of separate ones would scroll badly.
+                    LazyVGrid(columns: columns, spacing: 4) {
                         ForEach(viewModel.filteredApps) { app in
-                            appRowCard(app)
+                            AppRow(viewModel: viewModel, app: app)
                         }
                     }
+                    .padding(8)
+                    .glassSurface(radius: 22)
                 }
             }
             .padding(24)
         }
-        .navigationTitle("Browse Mac Apps")
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Apps")
+    }
+}
+
+private struct AppRow: View {
+    let viewModel: TwinViewModel
+    let app: InstalledAppInfo
+    @State private var isHovering = false
+
+    var body: some View {
+        let count = viewModel.twinCount(for: app)
+        Button {
+            viewModel.openCreateTwin(for: app)
+        } label: {
+            HStack(spacing: 11) {
+                AppIcon(image: viewModel.icon(for: app), size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(app.name)
+                        .font(.system(size: 13, weight: .medium))
+                        .lineLimit(1)
+                    Text(count > 0 ? "\(count) twin\(count == 1 ? "" : "s")" : app.recommendedMode.plainName)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 17))
+                    .foregroundStyle(.tint)
+                    .opacity(isHovering ? 1 : 0)
+                    .scaleEffect(isHovering ? 1 : 0.6)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .insetSurface(radius: 14, opacity: isHovering ? 0.08 : 0)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.spring(duration: 0.22, bounce: 0.3), value: isHovering)
+        .onHover { isHovering = $0 }
+        .help("Make a twin of \(app.name)")
+    }
+}
+
+extension TwinMode {
+    var plainName: String {
+        switch self {
+        case .nativeClone: return "Separate copy"
+        case .webTwin: return "Web version"
+        case .directProfile: return "Separate profile"
+        }
     }
 
-    private func appRowCard(_ app: InstalledAppInfo) -> some View {
-        let count = viewModel.twinCount(for: app)
-        return HStack(spacing: 12) {
-            Image(nsImage: viewModel.icon(for: app))
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .frame(width: 46, height: 46)
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(app.name)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .lineLimit(1)
-                    if count > 0 {
-                        PillBadge(text: "\(count) Twin\(count == 1 ? "" : "s")", color: .indigo, filled: true)
-                    }
-                }
-                Text(app.version)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-                HStack(spacing: 5) {
-                    PillBadge(text: app.engine.label, color: app.isMacAppStore ? .orange : .secondary)
-                    if app.isMacAppStore && app.suggestedWebURL != nil {
-                        PillBadge(text: "Web Best", color: .teal)
-                    }
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            Button {
-                viewModel.openCreateTwin(for: app)
-            } label: {
-                Text("Twin")
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+    var plainSummary: String {
+        switch self {
+        case .nativeClone: return "A full second copy with its own sign-in and Dock icon. Uses almost no extra space at first."
+        case .webTwin: return "The website in its own window, with its own cookies and sign-in."
+        case .directProfile: return "Opens the original app with a separate profile. The app stays signed by its maker, but browser sign-ins go to the original."
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 13).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
     }
 }

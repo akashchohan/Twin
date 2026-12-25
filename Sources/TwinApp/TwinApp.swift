@@ -4,10 +4,14 @@ import TwinCore
 
 @main
 struct TwinApp: App {
-    @State private var viewModel = TwinViewModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var viewModel: TwinViewModel
 
     init() {
         NSApplication.shared.setActivationPolicy(.regular)
+        let model = TwinViewModel()
+        _viewModel = State(initialValue: model)
+        AppDelegate.viewModel = model
     }
 
     var body: some Scene {
@@ -18,6 +22,20 @@ struct TwinApp: App {
         .windowStyle(.automatic)
         .defaultSize(width: 1120, height: 740)
         .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { viewModel.selection = .settings }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
+            CommandGroup(replacing: .help) {
+                Button("Setup Check") { viewModel.isShowingWelcome = true }
+            }
+            CommandMenu("Twins") {
+                Button("Quit All Twins") { viewModel.quitAll() }
+                    .keyboardShortcut("q", modifiers: [.command, .shift, .option])
+                    .disabled(viewModel.runningTwinIDs.isEmpty)
+                Button("Memory & Storage") { viewModel.selection = .storage }
+                    .keyboardShortcut("m", modifiers: [.command, .option])
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Twin From Mac App…") {
                     viewModel.selection = .browseApps
@@ -48,5 +66,19 @@ struct TwinApp: App {
             Label("Twin", systemImage: "square.on.square.fill")
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// Hands links back to the original apps before Twin quits, since nothing would do it afterwards.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    @MainActor static weak var viewModel: TwinViewModel?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let viewModel = Self.viewModel else { return .terminateNow }
+        Task { @MainActor in
+            await viewModel.links.releaseAll(twins: viewModel.twins)
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 }

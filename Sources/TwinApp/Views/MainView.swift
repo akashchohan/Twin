@@ -7,56 +7,24 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
-                .navigationSplitViewColumnWidth(min: 205, ideal: 225, max: 260)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 250)
         } detail: {
             detailContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .windowBackgroundColor))
-                .overlay(alignment: .bottom) {
-                    if let toast = viewModel.statusToast {
-                        HStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            Text(toast)
-                                .font(.system(size: 12.5, weight: .medium))
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
-                        .padding(.bottom, 22)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
-                .animation(.spring(response: 0.3, dampingFraction: 0.85), value: viewModel.statusToast)
+                .overlay(alignment: .bottom) { toast }
+                .animation(.spring(duration: 0.35, bounce: 0.2), value: viewModel.statusToast)
         }
-        .searchable(text: $viewModel.searchText, placement: .toolbar, prompt: viewModel.selection == .browseApps ? "Search Mac apps…" : "Search twins…")
+        .searchable(text: $viewModel.searchText, placement: .toolbar, prompt: viewModel.selection == .browseApps ? "Search apps" : "Search twins")
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if viewModel.selection == .allTwins || viewModel.selection == .running || isTagSelection {
-                    Picker("View", selection: $viewModel.useGridView) {
-                        Image(systemName: "square.grid.2x2").tag(true)
-                        Image(systemName: "list.bullet").tag(false)
-                    }
-                    .pickerStyle(.segmented)
-                    .help("Toggle Grid or List view")
-                }
-
-                Button {
-                    viewModel.openCreateCustomWebTwin()
-                } label: {
-                    Label("Web Twin", systemImage: "globe")
-                }
-                .help("Create a standalone Web Twin for any URL")
-
-                Button {
-                    viewModel.selection = .browseApps
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("From an App on This Mac", systemImage: "square.grid.2x2") { viewModel.selection = .browseApps }
+                    Button("From a Website…", systemImage: "globe") { viewModel.openCreateCustomWebTwin() }
+                    Button("Choose an App File…", systemImage: "folder") { viewModel.pickAppFromFinder() }
                 } label: {
                     Label("New Twin", systemImage: "plus")
                 }
-                .buttonStyle(.borderedProminent)
-                .help("Browse installed Mac apps to create a Twin")
+                .help("Create a twin")
             }
         }
         .sheet(isPresented: $viewModel.isShowingCreateSheet) {
@@ -65,17 +33,30 @@ struct MainView: View {
                 sourceApp: viewModel.createSheetApp,
                 startsInCustomWebMode: viewModel.isCustomWebModeForCreate
             )
+            .themed(viewModel)
         }
         .sheet(item: $viewModel.editingTwin) { twin in
-            EditAppearanceSheet(viewModel: viewModel, twin: twin)
+            EditAppearanceSheet(viewModel: viewModel, twin: twin).themed(viewModel)
         }
         .sheet(item: $viewModel.uninstallPlan) { plan in
-            UninstallSheet(viewModel: viewModel, plan: plan)
+            UninstallSheet(viewModel: viewModel, plan: plan).themed(viewModel)
         }
         .sheet(item: $viewModel.inspectingTwin) { twin in
-            TwinDetailSheet(viewModel: viewModel, twin: twin)
+            TwinDetailSheet(viewModel: viewModel, twin: twin).themed(viewModel)
         }
-        .alert("Action Failed", isPresented: Binding(
+        .sheet(isPresented: $viewModel.isShowingWelcome) {
+            WelcomeView(viewModel: viewModel).themed(viewModel)
+        }
+        .confirmationDialog(
+            "Erase everything in “\(viewModel.resettingTwin?.displayName ?? "")”?",
+            isPresented: Binding(get: { viewModel.resettingTwin != nil }, set: { if !$0 { viewModel.resettingTwin = nil } }),
+            presenting: viewModel.resettingTwin
+        ) { twin in
+            Button("Erase and Start Fresh", role: .destructive) { viewModel.resetData(twin) }
+        } message: { twin in
+            Text("This signs you out and permanently deletes the twin’s data. The original \(twin.originalAppName) is not affected.")
+        }
+        .alert("Something went wrong", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
         )) {
@@ -83,78 +64,76 @@ struct MainView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+        .windowBackdrop(ThemeBackdrop(phase: backdropPhase).environment(\.twinTheme, viewModel.theme))
+        .themed(viewModel)
+        .task { await viewModel.pollMemory() }
     }
 
-    private var isTagSelection: Bool {
-        if case .tag = viewModel.selection { return true }
-        return false
+    private var backdropPhase: Int {
+        switch viewModel.selection ?? .allTwins {
+        case .allTwins, .tag: return 0
+        case .browseApps: return 1
+        case .storage: return 2
+        case .settings: return 3
+        }
+    }
+
+    @ViewBuilder
+    private var toast: some View {
+        if let message = viewModel.statusToast {
+            Label(message, systemImage: "checkmark.circle.fill")
+                .font(.system(size: 12.5, weight: .medium))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .glassSurface(radius: 20)
+                .padding(.bottom, 22)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 
     private var sidebar: some View {
         List(selection: $viewModel.selection) {
-            Section("Library") {
-                sidebarRow(title: "My Twins", icon: "square.on.square.fill", badge: viewModel.twins.count > 0 ? "\(viewModel.twins.count)" : nil)
-                    .tag(SidebarDestination.allTwins)
-                sidebarRow(title: "Running Now", icon: "bolt.circle.fill", iconColor: .green, badge: viewModel.runningTwinIDs.count > 0 ? "\(viewModel.runningTwinIDs.count)" : nil)
-                    .tag(SidebarDestination.running)
-                sidebarRow(title: "Browse Mac Apps", icon: "plus.app.fill", iconColor: .indigo, badge: viewModel.installedApps.count > 0 ? "\(viewModel.installedApps.count)" : nil)
-                    .tag(SidebarDestination.browseApps)
-            }
+            Label("My Twins", systemImage: "square.on.square")
+                .badge(viewModel.twins.count)
+                .tag(SidebarDestination.allTwins)
+            Label("Apps", systemImage: "square.grid.2x2")
+                .tag(SidebarDestination.browseApps)
+            Label("Memory & Storage", systemImage: "gauge.with.dots.needle.50percent")
+                .tag(SidebarDestination.storage)
+            Label("Settings", systemImage: "gearshape")
+                .tag(SidebarDestination.settings)
 
             if !viewModel.availableTags.isEmpty {
                 Section("Tags") {
                     ForEach(viewModel.availableTags, id: \.self) { tag in
-                        let count = viewModel.twins.filter { $0.label == tag }.count
-                        let color = viewModel.twins.first(where: { $0.label == tag })?.tagColor.swiftUIColor ?? .secondary
-                        sidebarRow(title: tag, icon: "tag.fill", iconColor: color, badge: "\(count)")
-                            .tag(SidebarDestination.tag(tag))
+                        let tagged = viewModel.twins.filter { $0.label == tag }
+                        Label {
+                            Text(tag)
+                        } icon: {
+                            Image(systemName: "circle.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(tagged.first?.tagColor.swiftUIColor ?? .secondary)
+                        }
+                        .badge(tagged.count)
+                        .tag(SidebarDestination.tag(tag))
                     }
                 }
-            }
-
-            Section("System") {
-                sidebarRow(title: "Storage & Cleanup", icon: "internaldrive.fill", iconColor: .secondary, badge: nil)
-                    .tag(SidebarDestination.storage)
-                sidebarRow(title: "Settings", icon: "gearshape.fill", iconColor: .secondary, badge: nil)
-                    .tag(SidebarDestination.settings)
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                Divider()
-                HStack(spacing: 8) {
-                    Button {
-                        viewModel.pickAppFromFinder()
-                    } label: {
-                        Label("Pick .app…", systemImage: "folder.badge.plus")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+            if !viewModel.keychainHealth.isHealthy {
+                Button {
+                    viewModel.isShowingWelcome = true
+                } label: {
+                    Label("Keychain needs a fix", systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
-            }
-        }
-    }
-
-    private func sidebarRow(title: String, icon: String, iconColor: Color = .accentColor, badge: String?) -> some View {
-        HStack {
-            Label {
-                Text(title)
-            } icon: {
-                Image(systemName: icon)
-                    .foregroundStyle(iconColor)
-            }
-            Spacer()
-            if let badge {
-                Text(badge)
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1.5)
-                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                .glassButton()
+                .tint(.orange)
+                .padding(12)
             }
         }
     }
@@ -164,8 +143,6 @@ struct MainView: View {
         switch viewModel.selection ?? .allTwins {
         case .allTwins:
             TwinsDashboardView(viewModel: viewModel, title: "My Twins")
-        case .running:
-            TwinsDashboardView(viewModel: viewModel, title: "Running Now")
         case .tag(let tag):
             TwinsDashboardView(viewModel: viewModel, title: tag)
         case .browseApps:
@@ -175,6 +152,20 @@ struct MainView: View {
         case .settings:
             SettingsView(viewModel: viewModel)
         }
+    }
+}
+
+extension View {
+    /// Applies the chosen theme. Sheets are separate windows and do not inherit it.
+    func themed(_ viewModel: TwinViewModel) -> some View {
+        let scheme: ColorScheme? = switch viewModel.settings.appearance {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+        return environment(\.twinTheme, viewModel.theme)
+            .tint(viewModel.theme.accent)
+            .preferredColorScheme(scheme)
     }
 }
 
