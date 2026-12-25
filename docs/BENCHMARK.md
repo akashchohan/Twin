@@ -12,10 +12,11 @@ Twin is made by the author of this test. That is why the method is fixed first, 
 | [Parall](https://parall.app/) | Small launcher that starts the installed app again | $10.99 |
 | [MacDupl](https://macdupl.app/) | Separate copy for each account | $29 once, for one Mac |
 | [Mitosis](https://mitosis.theavni.studio/) | Separate copy for each account | Free, source available |
+| [Parallel Spaces](https://apps.apple.com/app/id6772172563) by Satnam Singh, [parallelspaces.app](https://parallelspaces.app/) | Separate copy for each account | $4.99 once, Mac App Store |
 | macOS alone | `open -n`, or a second macOS user | Free |
 
-[Parallel Spaces](https://parallelspaces.app/) and [MacDualSpace](https://www.macdualspace.com/) join if a version can be tested.
-The prices of Parall and MacDupl were read on MacDupl's own comparison page. Check each maker's page on the day of the test.
+[MacDualSpace](https://www.macdualspace.com/) joins if a version can be tested.
+The prices of Parall, MacDupl and Mitosis were checked on their makers' own pages on 2026-12-25. Check each maker's page on the day of the test.
 
 ## Apps
 
