@@ -1,113 +1,92 @@
 import AppKit
-import CoreGraphics
-import Foundation
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 
-let outputPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Resources/TwinIcon.icns"
-let size: CGFloat = 1024
+// Draws the Twin icon: one glass tile and its twin, lit in Cauta's green.
+// usage: swift generate_app_icon.swift <output.icns> [preview.png]
 
-func makeSquircle(in rect: CGRect, fraction: CGFloat = 0.225) -> CGPath {
-    let r = min(rect.width, rect.height) * fraction
-    return CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil)
+private func rgb(_ hex: UInt32, _ opacity: Double = 1) -> Color {
+    Color(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, opacity: opacity)
 }
 
-func renderIcon(pixels: Int) -> CGImage {
-    let s = CGFloat(pixels)
-    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-    let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    ctx.interpolationQuality = .high
+private struct TwinIcon: View {
+    let pixels: CGFloat
 
-    // Outer sleek macOS squircle base (deep obsidian gradient)
-    let baseRect = CGRect(x: s * 0.098, y: s * 0.098, width: s * 0.804, height: s * 0.804)
-    let basePath = makeSquircle(in: baseRect)
+    // Small icons get larger tiles and no fine detail, so the shape still reads in a menu or list.
+    private var isSmall: Bool { pixels <= 64 }
 
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.018), blur: s * 0.036, color: CGColor(gray: 0, alpha: 0.34))
-    ctx.addPath(basePath)
-    ctx.setFillColor(CGColor(red: 0.07, green: 0.07, blue: 0.09, alpha: 1))
-    ctx.fillPath()
-    ctx.restoreGState()
+    // Colors are solid and mixed by hand: ImageRenderer darkens see-through layers.
+    var body: some View {
+        let s = pixels
+        let plate = RoundedRectangle(cornerRadius: s * 0.185, style: .continuous)
+        ZStack {
+            RadialGradient(stops: [
+                .init(color: rgb(0x1FA87C), location: 0),
+                .init(color: rgb(0x147A5E), location: 0.34),
+                .init(color: rgb(0x0B3B30), location: 0.68),
+                .init(color: rgb(0x061C17), location: 1)
+            ], center: .init(x: 0.42, y: 0.56), startRadius: 0, endRadius: s * 0.56)
+            tiles
+        }
+        .frame(width: s * 0.804, height: s * 0.804)
+        .clipShape(plate)
+        .overlay(plate.strokeBorder(LinearGradient(colors: [rgb(0x5FBF9C), rgb(0x0E3A2F)], startPoint: .top, endPoint: .bottom), lineWidth: max(s * 0.005, 0.5)))
+        .shadow(color: .black.opacity(0.32), radius: s * 0.016, y: s * 0.010)
+        .frame(width: s, height: s)
+    }
 
-    ctx.saveGState()
-    ctx.addPath(basePath)
-    ctx.clip()
-    let bgColors = [
-        CGColor(red: 0.14, green: 0.14, blue: 0.17, alpha: 1),
-        CGColor(red: 0.05, green: 0.05, blue: 0.06, alpha: 1)
-    ]
-    let bgGrad = CGGradient(colorsSpace: cs, colors: bgColors as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(bgGrad, start: CGPoint(x: s * 0.5, y: baseRect.maxY), end: CGPoint(x: s * 0.5, y: baseRect.minY), options: [])
-
-    // Subtle top specular rim
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.16))
-    ctx.setLineWidth(s * 0.012)
-    ctx.addPath(basePath)
-    ctx.strokePath()
-
-    // Back Twin card (crisp monochrome silver-white, offset upper-right)
-    let backRect = CGRect(x: s * 0.37, y: s * 0.36, width: s * 0.38, height: s * 0.38)
-    let backPath = makeSquircle(in: backRect, fraction: 0.25)
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: s * 0.01, height: -s * 0.01), blur: s * 0.025, color: CGColor(gray: 0, alpha: 0.45))
-    ctx.addPath(backPath)
-    ctx.setFillColor(CGColor(red: 0.88, green: 0.89, blue: 0.91, alpha: 0.94))
-    ctx.fillPath()
-    ctx.restoreGState()
-
-    // Crisp monochrome back rim (drawn underneath the front card!)
-    ctx.saveGState()
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.72))
-    ctx.setLineWidth(s * 0.010)
-    ctx.addPath(backPath)
-    ctx.strokePath()
-    ctx.restoreGState()
-
-    // Front Twin card (vibrant indigo-cyan gradient, offset lower-left)
-    let frontRect = CGRect(x: s * 0.24, y: s * 0.24, width: s * 0.41, height: s * 0.41)
-    let frontPath = makeSquircle(in: frontRect, fraction: 0.25)
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: -s * 0.01, height: -s * 0.02), blur: s * 0.036, color: CGColor(gray: 0, alpha: 0.55))
-    ctx.addPath(frontPath)
-    ctx.setFillColor(CGColor(red: 0.35, green: 0.32, blue: 0.96, alpha: 1))
-    ctx.fillPath()
-    ctx.restoreGState()
-
-    ctx.saveGState()
-    ctx.addPath(frontPath)
-    ctx.clip()
-    let cardColors = [
-        CGColor(red: 0.42, green: 0.45, blue: 1.0, alpha: 1),
-        CGColor(red: 0.08, green: 0.65, blue: 0.78, alpha: 1)
-    ]
-    let cardGrad = CGGradient(colorsSpace: cs, colors: cardColors as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(cardGrad, start: CGPoint(x: frontRect.minX, y: frontRect.maxY), end: CGPoint(x: frontRect.maxX, y: frontRect.minY), options: [])
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.42))
-    ctx.setLineWidth(s * 0.014)
-    ctx.addPath(frontPath)
-    ctx.strokePath()
-    ctx.restoreGState()
-
-    ctx.restoreGState()
-    return ctx.makeImage()!
+    private var tiles: some View {
+        let side = pixels * (isSmall ? 0.44 : 0.40)
+        let shift = pixels * (isSmall ? 0.086 : 0.080)
+        let line = max(pixels * 0.006, 0.75)
+        let shape = RoundedRectangle(cornerRadius: side * 0.26, style: .continuous)
+        return ZStack {
+            shape
+                .fill(LinearGradient(colors: [rgb(0xB5F5D6), rgb(0x2F9E7C)], startPoint: .topTrailing, endPoint: .bottomLeading))
+                .overlay(shape.strokeBorder(LinearGradient(colors: [rgb(0xF4FFF9), rgb(0x6FCFAE)], startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: line))
+                .frame(width: side, height: side)
+                .rotationEffect(.degrees(8))
+                .offset(x: shift, y: -shift)
+            shape
+                .fill(LinearGradient(stops: [
+                    .init(color: rgb(0xEAFFD2), location: 0),
+                    .init(color: rgb(0x8CFFB4), location: 0.24),
+                    .init(color: rgb(0x33F29E), location: 0.52),
+                    .init(color: rgb(0x08A899), location: 1)
+                ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(shape.strokeBorder(LinearGradient(colors: [.white, rgb(0x3FD9B4)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: line))
+                .frame(width: side, height: side)
+                .shadow(color: rgb(0x5CFFB8), radius: pixels * 0.050)
+                .shadow(color: rgb(0x04241C, 0.55), radius: pixels * 0.016, y: pixels * 0.012)
+                .offset(x: -shift, y: shift)
+        }
+    }
 }
 
-let fm = FileManager.default
-let outURL = URL(fileURLWithPath: outputPath)
-try? fm.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-if fm.fileExists(atPath: outURL.path) { try? fm.removeItem(at: outURL) }
+@MainActor private func render(_ pixels: Int) -> CGImage {
+    let renderer = ImageRenderer(content: TwinIcon(pixels: CGFloat(pixels)))
+    renderer.scale = 1
+    return renderer.cgImage!
+}
 
-let sizes = [16, 32, 64, 128, 256, 512, 1024]
-guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, UTType.icns.identifier as CFString, sizes.count, nil) else {
-    fputs("Failed to create ICNS destination\n", stderr)
-    exit(1)
+@MainActor private func write(_ images: [CGImage], to path: String, type: UTType) {
+    let url = URL(fileURLWithPath: path)
+    guard let destination = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, images.count, nil) else {
+        fputs("Cannot write \(path)\n", stderr)
+        exit(1)
+    }
+    images.forEach { CGImageDestinationAddImage(destination, $0, nil) }
+    guard CGImageDestinationFinalize(destination) else {
+        fputs("Cannot finish \(path)\n", stderr)
+        exit(1)
+    }
 }
-for px in sizes {
-    let img = renderIcon(pixels: px)
-    CGImageDestinationAddImage(dest, img, nil)
+
+let arguments = CommandLine.arguments
+let output = arguments.count > 1 ? arguments[1] : "Resources/TwinIcon.icns"
+MainActor.assumeIsolated {
+    write([16, 32, 64, 128, 256, 512, 1024].map { render($0) }, to: output, type: .icns)
+    if arguments.count > 2 { write([render(1024)], to: arguments[2], type: .png) }
 }
-if !CGImageDestinationFinalize(dest) {
-    fputs("Failed to finalize ICNS\n", stderr)
-    exit(1)
-}
-print("Generated \(outURL.path)")
+print("Generated \(output)")
